@@ -1,5 +1,32 @@
 # Changelog
 
+## 29-11-2026
+
+### Comisiones — Sistema Unificado en Art, Rig, Art + Rig e Illustrations (`src/Consts.js`, `src/Commissions.jsx`, `src/shared.jsx`)
+- **Unificación visual y de estimación en todo `Commissions` (`OptionCardGrid`, `QuickEstimateDrawer`, `ArtOnlyPanel`, `RigOnlyPanel`, `ArtRigPanel`, `Illustrations`)**:
+  - **`Art only`**: tarjetas interactivas **Fullbody (`$3,000 USD`) / Halfbody (`$1,700 USD`)** con switch de alcance, desglose de entregas en PSD y calculadora desplegable de add-ons (`Extra expressions`, `Hand variation`, `Pet`, `Extra outfit`, `Extra hairstyle`, `Character design`).
+  - **`Rig only`**: **3 Tiers seleccionables** (`Tier 1 Starter` `$1,500/$1,000`, `Tier 2 Balanced` `$2,500/$1,600`, `Tier 3 Complete` `$3,500/$2,300`) con switch **Fullbody / Halfbody**, calculadora de estimado en vivo y add-ons desplegables (`Extra Expressions`, `Animations`, `Hand variation`, `Pet`, `Extra outfit`, `Extra Hairstyle`, `Animal Ears Physics`, `Animal Tail Physics`, `Horns`, `Tongue Out`, `VBridger`, nota `Others: Up to discussion` y aclaración de Halfbody).
+  - **`Art + Rig`**: switch **Fullbody / Halfbody**, selector de Tier de rigging preferido (`Tier 1`–`Tier 3`), checklist combinado y extras opcionales manteniendo `"Pricing up to discussion"` / `"Custom Quote"`.
+  - **`Illustrations`**: 3 tarjetas interactivas en la estética oscura borgoña (`Full-Body $300 - 600+ USD`, `Half-Body $150 - 300+ USD` *Popular*, `Portrait $70 - 200+ USD`) sincronizadas con el zoom animado del óvalo, más contador de `Extra character` (`+$90+` / `+$70+` / `+$45+`) y estimado inicial en vivo.
+- **Autocompletado completo desde todas las secciones hacia `#contact`**: al tocar **Contact** en `Art only`, `Rig only`, `Art + Rig` o `Illustrations`, scrollea al formulario y prellena `Commission type`, `Budget`, el cartel `Selected Option` con chips y el detalle estructurado antes de `"Message Details:"` sin pisar texto propio del usuario.
+- **Envío directo automático desde `#contact` (`FormSubmit`)**: reemplazado el `mailto:` inicial por envío AJAX directo (`POST multipart/form-data` hacia `miapaprikacontact@gmail.com` o `VITE_CONTACT_ENDPOINT`), con soporte de referencias adjuntas hasta `10 MB`, honeypot `_honey`, aviso de correo automático de verificación (`notice`), copia (`_cc`) simultánea al email del cliente y al de Mia Paprika, pantalla `Request Sent!` con `Copy Summary` / `Send Another Request` y fallback a cliente de correo en caso de error.
+
+---
+
+## 27-11-2026
+
+### Portfolio y Clientes (`src/Portfolio.jsx`, `src/Consts.js`, `src/index.css`)
+- **Nuevos clientes en alta calidad (`Caldaira` y `Kibbie`)**: agregados al bucket R2 `miapaprika` desde sus originales en formato `.webp` (`900×1172` / `1800×2343` HD para Caldaira y `900×1728` / `1800×3455` HD para Kibbie) como 1.ª y 2.ª en la lista (`51` modelos en total); renombrado `Zayaorejas` a **`Zaya`** manteniendo `zayaorejas.webp` en R2.
+- **Categorías desplegables por año**: agrupados los `51` clientes en acordeones accesibles por año (`2026` y `2025` abiertos por defecto con opción de cerrarse; `2024`–`2021` colapsados), con `ImageLightbox` mostrando `"Nombre — Año"`.
+- **Efecto hover celeste flúor en escritorio**: actualizada la silueta desplazada y el resplandor de hover en las tarjetas (`.client-card-shadow` y `.client-card-btn:hover`) al tono celeste flúor (`#e0f4ff` / `#7dd3fc` / `#38bdf8`) consistente con `Navigation` y `SectionDots`, más ajuste fino del `clip-path` en hover.
+
+### General, Accesibilidad, Tipografía y SEO (`index.html`, `src/index.css`, `src/Home.jsx`, `src/Commissions.jsx`, `src/Portfolio.jsx`, `src/Terms.jsx`, `src/shared.jsx`, `src/Consts.js`)
+- **Scroll snap solo en mobile**: movido `html.deck-snap` dentro de `@media (max-width: 767px)` y cambiados `snap-start`/`snap-end` a `max-md:snap-start`/`max-md:snap-end` para dejar scroll libre en escritorio y mantener el snap vertical en mobile (`< 768px`).
+- **Tipografía, SEO y accesibilidad**: unificadas las fuentes en 2 familias (`Cormorant Garamond` y `Raleway`, removiendo `Roboto` y `Outfit`), agregadas meta tags `og:*` y `twitter:card`, enlace `Skip to content` hacia `#main-content`, regla base de foco visible (`:where(...):focus-visible` + `focus-visible:outline-solid`), botones y controles móviles normalizados a `>= 44px`, `<label htmlFor>` en `FileUpload` y `<option>` legibles dentro de `<select>`.
+- **Dimensiones, contraste y contenido al día**: declarados `width`/`height` explícitos en las 51 tarjetas (`CLIENT_DIMENSIONS`), galería, fondos y decorativos (`noDim: 0` en las 4 rutas); subido el tope de `#hero` a `960px` para pantallas `768×1024`; oscurecido `"Closed"` (`#3b070c`) en `#status` para superar `4.5:1` de contraste; encabezado dinámico de estado (`Currently Closed`/`Currently Open`), footer actualizado a `© 2026 Mia Paprika`, enlace de Discord actualizado a `https://discord.com/users/764920341494759425` y sección `CommunityReviews` oculta automáticamente mientras `REVIEWS` esté vacío sin testimonios reales.
+
+---
+
 ## 25-11-2026
 
 ### General y Navegación (`src/shared.jsx`, `src/index.css`, `src/App.jsx`, `vite.config.js`)

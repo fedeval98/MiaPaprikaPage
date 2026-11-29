@@ -85,10 +85,11 @@ export function SocialLinks({ size = 24, className = "" }) {
   );
 }
 
-export function ButtonPrimary({ label, dark, href = "#contact", sizeClass = "h-11 px-6 w-50 text-[18px]", className = "" }) {
+export function ButtonPrimary({ label, dark, href = "#contact", onClick, sizeClass = "h-11 px-6 w-50 text-[18px]", className = "" }) {
   return (
     <a
       href={href}
+      onClick={onClick}
       className={`inline-flex items-center justify-center max-w-full shrink-0 rounded-[5px] font-raleway font-semibold text-center leading-none cursor-pointer no-underline transition-opacity hover:opacity-95 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 ${sizeClass} ${
         dark
           ? "bg-[#5c1a23] text-white focus-visible:outline-[#5c1a23]"
@@ -841,7 +842,7 @@ function FieldLabel({ label, required }) {
   );
 }
 
-function FormField({ label, required, placeholder, name, type = "text", autoComplete, spellCheck }) {
+function FormField({ label, required, placeholder, name, type = "text", autoComplete, spellCheck, value, onChange }) {
   return (
     <label className="flex w-full md:flex-1 md:min-w-0 flex-col gap-1 items-start">
       <FieldLabel label={label} required={required} />
@@ -852,13 +853,15 @@ function FormField({ label, required, placeholder, name, type = "text", autoComp
         autoComplete={autoComplete}
         spellCheck={spellCheck}
         placeholder={placeholder}
+        value={value}
+        onChange={onChange}
         className={`${FIELD_BOX} h-11 p-2.5 placeholder:text-[#595959]`}
       />
     </label>
   );
 }
 
-function CommissionTypeField() {
+function CommissionTypeField({ value, onChange }) {
   return (
     <label className="flex w-full md:flex-1 md:min-w-0 flex-col gap-1 items-start">
       <FieldLabel label="Commission type" required />
@@ -866,7 +869,8 @@ function CommissionTypeField() {
         <select
           name="commissionType"
           required
-          defaultValue=""
+          value={value}
+          onChange={onChange}
           className={`${FIELD_BOX} h-11 px-2.5 pr-8 appearance-none cursor-pointer invalid:text-[#595959]`}
         >
           <option value="" disabled className="bg-[#efe8e9] text-[#595959]">
@@ -885,11 +889,14 @@ function CommissionTypeField() {
 }
 
 const ACCEPTED_FILES = ".jpg,.jpeg,.png,.pdf,.psd,.ai,.doc,.docx,.ppt,.pptx";
+const MAX_DIRECT_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
 function FileUpload({ files, setFiles }) {
   const inputRef = useRef(null);
   const addFiles = (list) => setFiles((prev) => [...prev, ...Array.from(list)]);
   const removeFile = (targetFile) => setFiles((prev) => prev.filter((f) => f !== targetFile));
+  const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
+  const overLimit = totalBytes > MAX_DIRECT_ATTACHMENT_BYTES;
 
   return (
     <div className="flex flex-col gap-2 w-full items-center">
@@ -929,7 +936,7 @@ function FileUpload({ files, setFiles }) {
           <span className="text-[#5c1a23] underline">Browse</span>
         </p>
         <p className="font-raleway leading-[1.2] text-[#595959] text-[12px] text-center m-0">
-          Supported formats: JPEG, PNG, PDF, PSD, AI, Word, PPT
+          Supported formats: JPEG, PNG, PDF, PSD, AI, Word, PPT (up to 10 MB total)
         </p>
       </button>
       {files.length > 0 && (
@@ -955,15 +962,47 @@ function FileUpload({ files, setFiles }) {
           ))}
         </ul>
       )}
+      {overLimit && (
+        <p role="alert" className="w-131 max-w-full rounded-md bg-[#7a151e]/10 border border-[#7a151e]/30 px-3 py-2 font-raleway text-[#520d14] text-[12px] m-0">
+          Selected files exceed 10 MB ({(totalBytes / (1024 * 1024)).toFixed(1)} MB). For large PSD files, please upload to Google Drive and paste the link in Description.
+        </p>
+      )}
     </div>
   );
 }
 
-export function ContactCTA() {
+export function ContactCTA({ prefill = null, onClearPrefill }) {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [commissionType, setCommissionType] = useState("");
+  const [budget, setBudget] = useState("");
+  const [description, setDescription] = useState("");
+  const [honey, setHoney] = useState("");
   const [files, setFiles] = useState([]);
-  const [submitted, setSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
+  const [submission, setSubmission] = useState(null);
+  const [copied, setCopied] = useState(false);
   const [bgReady, setBgReady] = useState(false);
   const sectionRef = useRef(null);
+  const lastAutoTextRef = useRef("");
+
+  useEffect(() => {
+    if (!prefill) return;
+    setCommissionType(prefill.commissionType ?? "");
+    setBudget(prefill.budget ?? "");
+    if (prefill.descriptionText) {
+      const prevAuto = lastAutoTextRef.current;
+      lastAutoTextRef.current = prefill.descriptionText;
+      setDescription((prev) => {
+        const remainder = prevAuto && prev.startsWith(prevAuto) ? prev.slice(prevAuto.length) : prev;
+        return `${prefill.descriptionText}${remainder}`;
+      });
+    }
+    setSendError("");
+    setSubmission(null);
+    setCopied(false);
+  }, [prefill]);
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -985,12 +1024,134 @@ export function ContactCTA() {
     return () => observer.disconnect();
   }, [bgReady]);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    // ponytail: no backend yet - swap this for a real endpoint (e.g. web3forms/formspree)
-    // when Mia has one; FormData(e.target) + files already carries everything needed.
-    setSubmitted(true);
+  const buildSummaryText = () => {
+    const clientEmail = email.trim();
+    const autoNotice =
+      `This email was sent automatically as verification of your commission request. ` +
+      `Both your email (${clientEmail}) and Mia Paprika (${consts.contactEmail()}) have been placed in copy. ` +
+      `You will receive a reply from Mia Paprika soon—feel free to expand on your message by replying to this email.`;
+
+    const lines = [
+      autoNotice,
+      "",
+      `Name: ${name.trim()}`,
+      `Email: ${clientEmail}`,
+      `Commission Type: ${commissionType}`,
+      ...(budget.trim() ? [`Estimated Budget: ${budget.trim()}`] : []),
+    ];
+    if (prefill?.summary && !description.includes("Selected Package:")) {
+      lines.push("", `Selected Package: ${prefill.summary}`);
+      if (prefill.details?.length) {
+        lines.push(...prefill.details.map((d) => `- ${d}`));
+      }
+    }
+    lines.push("", "Message Details:", description.trim());
+    if (files.length > 0) {
+      lines.push("", `Reference files (${files.length}): ${files.map((f) => f.name).join(", ")}`);
+    }
+    const subjectPart = prefill?.subjectLabel || commissionType;
+    const subject = `Commission Request — ${subjectPart} (${name.trim()})`;
+    const body = lines.join("\n");
+    return {
+      autoNotice,
+      clientEmail,
+      subject,
+      body,
+      mailtoUrl: `mailto:${consts.contactEmail()}?cc=${encodeURIComponent(clientEmail)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
+    };
   };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (sending) return;
+
+    const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
+    if (totalBytes > MAX_DIRECT_ATTACHMENT_BYTES) {
+      setSendError("Attached files exceed the 10 MB limit. Remove large files and share a Drive link in Description instead.");
+      return;
+    }
+
+    setSending(true);
+    setSendError("");
+    const fallback = buildSummaryText();
+    const endpoint = consts.contactEndpoint();
+    const ccRecipients = endpoint.includes(consts.contactEmail())
+      ? fallback.clientEmail
+      : `${fallback.clientEmail}, ${consts.contactEmail()}`;
+
+    const formData = new FormData();
+    formData.append("notice", fallback.autoNotice);
+    formData.append("name", name.trim());
+    formData.append("email", fallback.clientEmail);
+    formData.append("commissionType", commissionType);
+    if (budget.trim()) formData.append("budget", budget.trim());
+    if (prefill?.summary) formData.append("selectedPackage", prefill.summary);
+    formData.append("description", description.trim());
+    formData.append("_subject", fallback.subject);
+    formData.append("_cc", ccRecipients);
+    formData.append("_replyto", fallback.clientEmail);
+    formData.append("_template", "table");
+    formData.append("_honey", honey);
+    for (const file of files) {
+      formData.append("attachment[]", file);
+    }
+
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        body: formData,
+      });
+      const result = await response.json().catch(() => ({}));
+      const ok = response.ok && result.success !== false && result.success !== "false";
+      if (!ok) {
+        throw new Error(result.message || `Request failed (${response.status})`);
+      }
+
+      setSubmission({
+        ...fallback,
+        summary: prefill?.summary ?? commissionType,
+      });
+      setCopied(false);
+    } catch (err) {
+      const rawMsg = err instanceof Error ? err.message : "";
+      const needsActivation = /activate|verify|confirm/iu.test(rawMsg);
+      setSendError(
+        needsActivation
+          ? `The form endpoint still needs first-time activation in ${consts.contactEmail()}'s inbox. Check your email for FormSubmit's activation link, or send directly via Email App below.`
+          : "Could not send automatically right now. Please try again or use the direct email option below."
+      );
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const copyRequest = async (text) => {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const resetForAnother = () => {
+    setSubmission(null);
+    setSendError("");
+    setCopied(false);
+    setDescription(lastAutoTextRef.current || "");
+    setFiles([]);
+  };
+
+  const fallbackDraft = sendError ? buildSummaryText() : null;
+  const statusMessage = sending
+    ? "Sending your commission request..."
+    : sendError
+      ? sendError
+      : submission
+        ? "Your commission request email has been sent."
+        : "";
 
   return (
     <section
@@ -1019,24 +1180,120 @@ export function ContactCTA() {
               </div>
             </div>
             <p role="status" aria-live="polite" className="sr-only m-0">
-              {submitted ? "Your commission request has been received. I will get back to you within 1 to 2 days." : ""}
+              {statusMessage}
             </p>
-            {submitted ? (
-              <div className="block w-full py-12 text-center">
-                <p className="font-cormorant text-[#0d0d0d] text-[30px] leading-[1.2] m-0">Thank you!</p>
-                <p className="font-raleway text-[#262626] text-[14px] leading-normal mt-3 mb-0">
-                  Your commission request has been received. I&apos;ll get back to you within 1–2 days.
-                </p>
+            {submission ? (
+              <div className="w-full py-6 flex flex-col items-center text-center gap-4">
+                <div>
+                  <p className="font-cormorant text-[#0d0d0d] text-[30px] leading-[1.2] m-0">Request Sent!</p>
+                  <p className="font-raleway text-[#262626] text-[14px] leading-normal mt-2 mb-0">
+                    This email was sent automatically to verify your commission request. Both{" "}
+                    <strong className="text-[#5c1a23]">{submission.clientEmail}</strong> and{" "}
+                    <strong className="text-[#5c1a23]">{consts.contactEmail()}</strong> have been copied.
+                    Mia Paprika will reply soon—feel free to reply to that email if you need to expand on your request!
+                  </p>
+                </div>
+
+                {submission.summary && (
+                  <p className="w-full rounded-lg bg-white/80 border border-[#5c1a23]/20 px-3.5 py-2.5 font-raleway text-[12.5px] text-[#20090c] m-0">
+                    <strong>Sent Package:</strong> {submission.summary}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center justify-center gap-2.5 w-full">
+                  <button
+                    type="button"
+                    onClick={resetForAnother}
+                    className="inline-flex items-center justify-center min-h-11 px-5 py-2 rounded-md bg-[#5c1a23] hover:bg-[#45141a] text-[#efe8e9] font-raleway font-semibold text-[14px] border-0 cursor-pointer transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5c1a23]"
+                  >
+                    Send Another Request
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => copyRequest(submission.body)}
+                    className="inline-flex items-center justify-center min-h-11 px-4 py-2 rounded-md border border-[#5c1a23]/35 bg-white hover:bg-[#f4e8ea] text-[#5c1a23] font-raleway font-semibold text-[14px] cursor-pointer transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5c1a23]"
+                  >
+                    {copied ? "Copied!" : "Copy Summary"}
+                  </button>
+                </div>
               </div>
             ) : (
               <form className="flex flex-col gap-4 items-center w-full" onSubmit={handleSubmit}>
+                <input
+                  type="text"
+                  name="_honey"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  value={honey}
+                  onChange={(e) => setHoney(e.target.value)}
+                  className="hidden"
+                />
+                {prefill?.summary && (
+                  <div className="w-full rounded-lg bg-[#5c1a23]/8 border border-[#5c1a23]/25 px-3.5 py-2.5 flex items-start justify-between gap-3">
+                    <div className="font-raleway text-[#20090c] text-[12.5px] leading-snug">
+                      <span className="block font-bold uppercase tracking-wider text-[#5c1a23] text-[10.5px] mb-0.5">
+                        Selected Option
+                      </span>
+                      <span>{prefill.summary}</span>
+                    </div>
+                    {onClearPrefill && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClearPrefill();
+                          setCommissionType("");
+                          setBudget("");
+                          setDescription((prev) => {
+                            const prevAuto = lastAutoTextRef.current;
+                            return prevAuto && prev.startsWith(prevAuto) ? prev.slice(prevAuto.length) : prev;
+                          });
+                          lastAutoTextRef.current = "";
+                        }}
+                        aria-label="Clear selected package"
+                        className="shrink-0 min-h-11 md:min-h-7 px-2 border-0 bg-transparent font-raleway text-[#5c1a23] text-[12px] underline cursor-pointer rounded-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#5c1a23]"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 <div className="flex flex-col md:flex-row gap-4 md:gap-2 items-start w-full">
-                  <FormField label="Name" name="name" autoComplete="name" required placeholder="Your name" />
-                  <FormField label="Email" name="email" type="email" autoComplete="email" spellCheck={false} required placeholder="name@email.com" />
+                  <FormField
+                    label="Name"
+                    name="name"
+                    autoComplete="name"
+                    required
+                    placeholder="Your name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                  <FormField
+                    label="Email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    spellCheck={false}
+                    required
+                    placeholder="name@email.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
                 </div>
                 <div className="flex flex-col md:flex-row gap-4 md:gap-2 items-start w-full">
-                  <CommissionTypeField />
-                  <FormField label="Budget (Optional)" name="budget" autoComplete="off" placeholder="$250" />
+                  <CommissionTypeField
+                    value={commissionType}
+                    onChange={(e) => setCommissionType(e.target.value)}
+                  />
+                  <FormField
+                    label="Budget (Optional)"
+                    name="budget"
+                    autoComplete="off"
+                    placeholder="$250"
+                    value={budget}
+                    onChange={(e) => setBudget(e.target.value)}
+                  />
                 </div>
                 <div className="flex flex-col gap-2 items-start w-full">
                   <label htmlFor="contact-description" className="font-cormorant leading-[1.2] text-[#262626] text-[24px] m-0">
@@ -1049,6 +1306,8 @@ export function ContactCTA() {
                     id="contact-description"
                     name="description"
                     required
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
                     placeholder="Tell me about your project…"
                     className={`${FIELD_BOX} h-37 p-2 resize-none placeholder:text-[#595959]`}
                   />
@@ -1060,11 +1319,40 @@ export function ContactCTA() {
                   </p>
                   <FileUpload files={files} setFiles={setFiles} />
                 </div>
+
+                {sendError && (
+                  <div role="alert" className="w-full rounded-lg bg-[#7a151e]/10 border border-[#7a151e]/30 px-3.5 py-2.5 flex flex-col gap-2">
+                    <p className="font-raleway text-[#520d14] text-[12.5px] leading-snug m-0">{sendError}</p>
+                    {fallbackDraft && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <a
+                          href={fallbackDraft.mailtoUrl}
+                          className="inline-flex items-center justify-center min-h-11 md:min-h-8 px-3 py-1 rounded bg-[#5c1a23] text-[#efe8e9] font-raleway font-semibold text-[12px] no-underline"
+                        >
+                          Send via Email App
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => copyRequest(fallbackDraft.body)}
+                          className="inline-flex items-center justify-center min-h-11 md:min-h-8 px-3 py-1 rounded border border-[#5c1a23]/30 bg-white text-[#5c1a23] font-raleway font-semibold text-[12px] cursor-pointer"
+                        >
+                          {copied ? "Copied!" : "Copy Request Text"}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <p className="font-raleway text-[#595959] text-[11.5px] leading-snug text-center w-full m-0">
+                  Sending automatically emails a verification copy to both your address and{" "}
+                  <span className="font-semibold text-[#5c1a23]">{consts.contactEmail()}</span>.
+                </p>
                 <button
                   type="submit"
-                  className="bg-[#5c1a23] flex items-center justify-center min-h-11 py-2.5 px-4 rounded-md w-full cursor-pointer border-0 hover:bg-[#45141a] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5c1a23] font-raleway font-semibold leading-6 text-[#efe8e9] text-[16px] whitespace-nowrap transition-colors"
+                  disabled={sending}
+                  className="bg-[#5c1a23] flex items-center justify-center min-h-11 py-2.5 px-4 rounded-md w-full cursor-pointer border-0 hover:bg-[#45141a] disabled:opacity-65 disabled:cursor-wait focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5c1a23] font-raleway font-semibold leading-6 text-[#efe8e9] text-[16px] whitespace-nowrap transition-colors"
                 >
-                  Submit
+                  {sending ? "Sending Request..." : "Send Commission Request"}
                 </button>
               </form>
             )}

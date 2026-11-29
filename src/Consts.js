@@ -33,86 +33,189 @@ const PRICING = {
       {
         title: "Art Only",
         credit: "Provided by Mia Paprika",
-        paragraphs: [
-          "Artwork for Live2D models is delivered in a PSD file, fully layered and named, with high-quality cutting, under fill method, and extended textures.",
-          "INCLUDES: Nude base, Model with the main outfit, one hairstyle, 5 simple expressions, Clean PNG Version of the model and their respective toggles.",
+        tagline: "Fully layered & named PSD with clean cutting, under fill method, and extended textures.",
+        fullbody: 3000,
+        halfbody: 1700,
+        features: [
+          "Layered PSD file (clean cutting, under fill, extended textures)",
+          "Nude base body included",
+          "Model with main outfit",
+          "1 hairstyle included",
+          "5 simple expressions included",
+          "Clean PNG version & respective toggles",
         ],
-        prices: [
-          { text: "Fullbody $3000 USD", bold: true },
-          { text: "Halfbody $1700 USD", bold: true },
-          { text: "Extras Expressions $12 - 80+ USD" },
-          { text: "Hand variation $55+ USD each" },
-          { text: "Pet $100 - 400+ USD" },
-          { text: "Extra outfit $170 - 815+ USD" },
-          { text: "Extra Hairstyle $90 - 555+ USD" },
-          { text: "Character design $200+ USD" },
-          { text: "Others Up to discussion" },
+        note: "Base price covers 1 main outfit, 1 hairstyle, and 5 simple expressions. Complex designs may adjust the final quote.",
+        addons: [
+          { id: "art-expressions", label: "Extra expressions", price: 12, priceLabel: "$12 - 80+ USD" },
+          { id: "art-hand", label: "Hand variation", price: 55, priceLabel: "$55+ USD each" },
+          { id: "art-pet", label: "Pet", price: 100, priceLabel: "$100 - 400+ USD" },
+          { id: "art-outfit", label: "Extra outfit", price: 170, priceLabel: "$170 - 815+ USD" },
+          { id: "art-hairstyle", label: "Extra hairstyle", price: 90, priceLabel: "$90 - 555+ USD" },
+          { id: "art-design", label: "Character design", price: 200, priceLabel: "$200+ USD" },
         ],
+        addonsOther: "Other custom add-ons: Up to discussion",
         priceUpdated: "Last price update 25/11/2026",
       },
       {
-        title: "Rig includes",
+        title: "Live2D Rigging Tiers",
         credit: "Provided by SrCalabazaVT",
-        paragraphs: [
-          "Head XYZ, Body XYZ, Arm Movement, Full Body Complex Physics, Disappearing jaw lineart, Breathing Eye Open/Close with Physics, Eye Smile, Eyebrows, Mouth Physics, Mouth X and Cheek puff, Hip movement, Leg movement, Sleeping animation.",
-          "5 simple expressions included",
+        defaultTier: 2,
+        tiers: [
+          {
+            id: 1,
+            code: "TIER 1",
+            name: "Starter",
+            tagline: "Basic movements and physics.",
+            fullbody: 1500,
+            halfbody: 1000,
+            summary: "9 mouth forms · 3 expr.",
+            features: [
+              "9 mouth forms",
+              "Head XYZ: X18° · Y8°",
+              "Body XZ: X15° · Z10°",
+              "Eye open/close with simple physics",
+              "Eyebrows tracking",
+              "Basic mouth tracking",
+              "Simple hair physics",
+              "Basic accessory physics",
+              "3 simple expressions included",
+            ],
+          },
+          {
+            id: 2,
+            code: "TIER 2",
+            name: "Balanced",
+            badge: "Popular",
+            tagline: "More dynamic movements and detailed physics.",
+            fullbody: 2500,
+            halfbody: 1600,
+            summary: "12 mouth forms · 4 expr.",
+            features: [
+              "12 mouth forms",
+              "Head XYZ: X30° · Y10° · Z18°",
+              "Body XZ: X20° · Z15°",
+              "Eye open/close with physics",
+              "Eyebrows tracking",
+              "Mouth physics",
+              "Mouth X and cheek puff",
+              "Eye and hair physics",
+              "Simple body physics",
+              "4 simple expressions included",
+            ],
+          },
+          {
+            id: 3,
+            code: "TIER 3",
+            name: "Complete",
+            badge: "Max Detail",
+            tagline: "Maximum motion range, advanced physics and character expressiveness.",
+            fullbody: 3500,
+            halfbody: 2300,
+            summary: "12 mouth forms · 5 expr.",
+            features: [
+              "12 mouth forms",
+              "Head XYZ: X40° · Y20° · Z25°",
+              "Body XZ: X30° · Z20°",
+              "Advanced eye open/close physics",
+              "Eye smile",
+              "Eyebrows tracking with physics",
+              "Advanced mouth physics",
+              "Mouth X and cheek puff",
+              "Very detailed eye and hair physics",
+              "Full body complex physics",
+              "Advanced accessory and clothing physics",
+              "Sleeping animation",
+              "5 simple expressions included",
+            ],
+          },
         ],
-        prices: [
-          { text: "Fullbody $2500 USD", bold: true },
-          { text: "Halfbody $1500 USD", bold: true },
-          { text: "Extras Expressions $10+ USD" },
-          { text: "Animations/Animated Expressions $15 - 50+ USD" },
-          { text: "Hand variation $100+ USD" },
-          { text: "each Pet $155+ USD" },
-          { text: "Extra outfit $115 - 750+ USD" },
-          { text: "Extra Hairstyle $90 - 500+ USD" },
-          { text: "Animal Ears Physics $75+ USD" },
-          { text: "Animal Tail Physics $60+ USD" },
-          { text: "Horns $80+ USD" },
-          { text: "Tongue Out $57 USD" },
-          { text: "Vbridger $300 USD + $90 with tongue" },
-          { text: "Others Up to discussion" },
+        note: "Note: Some features may vary depending on the model's design and available artwork. Halfbody models do not include leg or hip movement.",
+        addons: [
+          { id: "expressions", label: "Extra Expressions", price: 10, priceLabel: "$10+ USD" },
+          { id: "animations", label: "Animations / Animated Expressions", price: 15, priceLabel: "$15 - 50+ USD" },
+          { id: "hand", label: "Hand variation", price: 100, priceLabel: "$100+ USD each" },
+          { id: "pet", label: "Pet", price: 155, priceLabel: "$155+ USD" },
+          { id: "outfit", label: "Extra outfit", price: 115, priceLabel: "$115 - 750+ USD" },
+          { id: "hairstyle", label: "Extra Hairstyle", price: 90, priceLabel: "$90 - 500+ USD" },
+          { id: "ears", label: "Animal Ears Physics", price: 75, priceLabel: "$75+ USD" },
+          { id: "tail", label: "Animal Tail Physics", price: 60, priceLabel: "$60+ USD" },
+          { id: "horns", label: "Horns", price: 80, priceLabel: "$80+ USD" },
+          { id: "tongue", label: "Tongue Out", price: 57, priceLabel: "$57 USD" },
+          { id: "vbridger", label: "VBridger (+$90 with tongue)", price: 300, priceLabel: "$300 USD" },
         ],
-        priceUpdated: "Last price update 25/11/2026",
+        addonsOther: "Others: Up to discussion",
+        priceUpdated: "Last price update 28/11/2026",
       },
       {
         title: "Art + Rig",
         credit: "Provided by Mia Paprika and SrCalabazaVT",
-        paragraphs: [
-          "The complete package: fully layered Live2D-ready artwork plus rigging, everything from the Art Only and Rig Only tiers combined.",
-          "Contact me through the form below for a personalized quote.",
+        tagline: "Complete Live2D package combining Mia Paprika's layered PSD artwork with SrCalabazaVT's rigging.",
+        customQuote: true,
+        sharedArtFeatures: [
+          "Layered PSD (cutting, under fill, extended textures)",
+          "Nude base, main outfit, 1 hairstyle & PNG toggles",
+          "5 art expressions + selected Rig Tier motion & physics",
+          "Personalized quote discussed directly via Contact",
         ],
-        prices: [
-          { text: "Fullbody & Halfbody — Pricing up to discussion", bold: true },
-          { text: "Includes Art Only & Rig Only base features" },
-          { text: "All extras & add-ons available" },
-          { text: "Personalized quote via Contact form" },
+        note: "Pricing is discussed together based on model complexity and selected Rig Tier. All Art & Rig add-ons are available.",
+        addons: [
+          { id: "bundle-outfit", label: "Extra outfit", price: 0, priceLabel: "Up to discussion" },
+          { id: "bundle-hairstyle", label: "Extra hairstyle", price: 0, priceLabel: "Up to discussion" },
+          { id: "bundle-expressions", label: "Extra expressions / toggles", price: 0, priceLabel: "Up to discussion" },
+          { id: "bundle-hand", label: "Hand toggles / variations", price: 0, priceLabel: "Up to discussion" },
+          { id: "bundle-pet", label: "Pet / Animated companion", price: 0, priceLabel: "Up to discussion" },
+          { id: "bundle-design", label: "Character design", price: 0, priceLabel: "Up to discussion" },
         ],
+        addonsOther: "Final package pricing is agreed personally after reviewing references.",
       },
     ],
   },
   illustrations: {
     labels: ["Full-Body", "Half-Body", "Portrait"],
+    note: "Delivered in high-resolution PNG format, with both a simple background and a transparent background version.",
     content: [
       {
+        id: "fullbody",
         title: "Full-Body",
+        scopeDesc: "Head to toe",
+        rangeLabel: "$300 - 600+ USD",
+        minPrice: 300,
+        extraCharPrice: 90,
+        extraCharLabel: "$90+ USD",
         // Image renders at max zoom (2.3x) and downscales cleanly so Portrait never upscales a low-res GPU layer
         artStyle: { objectPosition: "50% 18%", transform: "scale(0.434783)", transformOrigin: "55.3% 12%" },
         prices: ["head to toe $300 - 600+ (USD)", "extra character $90+ (USD)"],
       },
       {
+        id: "halfbody",
         title: "Half-Body",
+        scopeDesc: "Head to waist",
+        rangeLabel: "$150 - 300+ USD",
+        minPrice: 150,
+        badge: "Popular",
+        extraCharPrice: 70,
+        extraCharLabel: "$70+ USD",
         artStyle: { objectPosition: "50% 18%", transform: "scale(0.717391)", transformOrigin: "55.3% 12%" },
         prices: ["head to waist $150 - 300+ (USD)", "extra character $70+ (USD)"],
       },
       {
+        id: "portrait",
         title: "Portrait",
+        scopeDesc: "Only head",
+        rangeLabel: "$70 - 200+ USD",
+        minPrice: 70,
+        extraCharPrice: 45,
+        extraCharLabel: "$45+ USD",
         artStyle: { objectPosition: "50% 18%", transform: "scale(1)", transformOrigin: "55.3% 12%" },
         prices: ["only head $70 - 200+ (USD)", "extra character $45+ (USD)"],
       },
     ],
   },
 };
+
+const CONTACT_EMAIL = "miapaprikacontact@gmail.com";
+const CONTACT_ENDPOINT =
+  (import.meta.env.VITE_CONTACT_ENDPOINT ?? "").trim() || `https://formsubmit.co/ajax/${CONTACT_EMAIL}`;
 
 const SOCIALS = [
   { name: "Twitch", href: "https://www.twitch.tv/miapaprika", iconKey: "twitch" },
@@ -122,7 +225,7 @@ const SOCIALS = [
   { name: "Ko-fi", href: "https://ko-fi.com/miapaprika", iconKey: "kofi" },
   { name: "VGen", href: "https://vgen.co/MiaPaprika", iconKey: "vgen" },
   { name: "Pixiv", href: "https://www.pixiv.net/en/users/67165832", iconKey: "pixiv" },
-  { name: "Email", href: "mailto:miapaprikacontact@gmail.com", iconKey: "email" },
+  { name: "Email", href: `mailto:${CONTACT_EMAIL}`, iconKey: "email" },
 ];
 
 const COMMISSION_TYPES = [
@@ -486,6 +589,16 @@ export const consts = {
   /** Returns social links metadata. */
   socials() {
     return SOCIALS;
+  },
+
+  /** Returns primary commission contact email address. */
+  contactEmail() {
+    return CONTACT_EMAIL;
+  },
+
+  /** Returns direct email submission endpoint (FormSubmit AJAX or VITE_CONTACT_ENDPOINT). */
+  contactEndpoint() {
+    return CONTACT_ENDPOINT;
   },
 
   /** Returns contact form commission type options. */
