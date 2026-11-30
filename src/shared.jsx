@@ -7,6 +7,10 @@ import {
   CloudArrowUp,
   EnvelopeSimple,
   List,
+  MagnifyingGlassMinus,
+  MagnifyingGlassPlus,
+  Minus,
+  Plus,
   Star,
   TwitchLogo,
   DiscordLogo,
@@ -63,7 +67,7 @@ const SOCIAL_ICONS = {
 
 export function SocialLinks({ size = 24, className = "" }) {
   return (
-    <div className={`flex flex-wrap items-center gap-0.5 sm:gap-1 text-[#efe8e9] ${className}`}>
+    <div className={`grid grid-cols-4 place-items-center sm:flex sm:flex-wrap sm:items-center gap-x-1 gap-y-0.5 sm:gap-1 text-[#efe8e9] ${className}`}>
       {consts.socials().map(({ name, href, iconKey }) => {
         const Icon = SOCIAL_ICONS[iconKey];
         if (!Icon) return null;
@@ -434,12 +438,20 @@ const workArt = (f) => consts.media(`mywork/${f}.webp`);
 // Tall layout slots rotate through portrait art, wide slots through landscape art,
 // so every illustration lands in a frame that fits its shape.
 export function ImageLightbox({ items, index, onClose, onNav }) {
-  const [zoomed, setZoomed] = useState(false);
-  const [origin, setOrigin] = useState("50% 50%");
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [activePreset, setActivePreset] = useState("full");
+  const [dragging, setDragging] = useState(false);
+  const [naturalSize, setNaturalSize] = useState({ w: 0, h: 0 });
   const closeBtnRef = useRef(null);
   const previousFocusRef = useRef(null);
+  const stageRef = useRef(null);
+  const imgRef = useRef(null);
+  const dragRef = useRef(null);
+  const didDragRef = useRef(false);
   const item = items[index];
   const canNav = items.length > 1;
+  const isVertical = naturalSize.h > naturalSize.w;
 
   useEffect(() => {
     previousFocusRef.current = document.activeElement;
@@ -451,15 +463,92 @@ export function ImageLightbox({ items, index, onClose, onNav }) {
     };
   }, []);
 
+  const clampPan = (nextPan, nextZoom) => {
+    const imgEl = imgRef.current;
+    const stageEl = stageRef.current;
+    if (!imgEl || !stageEl || nextZoom <= 1) return { x: 0, y: 0 };
+    const baseW = imgEl.clientWidth || 1;
+    const baseH = imgEl.clientHeight || 1;
+    const stageW = stageEl.clientWidth || 1;
+    const stageH = stageEl.clientHeight || 1;
+    const maxX = Math.max(0, (baseW * nextZoom - stageW) / 2 + 80);
+    const maxY = Math.max(0, (baseH * nextZoom - stageH) / 2 + 110);
+    return {
+      x: Math.max(-maxX, Math.min(maxX, nextPan.x)),
+      y: Math.max(-maxY, Math.min(maxY, nextPan.y)),
+    };
+  };
+
+  const applyPreset = (preset) => {
+    setActivePreset(preset);
+    if (preset === "full") {
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      return;
+    }
+    const baseH = imgRef.current?.clientHeight || 600;
+    if (preset === "halfbody") {
+      const nextZoom = 2;
+      setZoom(nextZoom);
+      setPan(clampPan({ x: 0, y: baseH * 0.22 * nextZoom }, nextZoom));
+      return;
+    }
+    if (preset === "portrait") {
+      const nextZoom = 3.5;
+      setZoom(nextZoom);
+      setPan(clampPan({ x: 0, y: baseH * 0.34 * nextZoom }, nextZoom));
+      return;
+    }
+    const nextZoom = preset === "zoom2" ? 2 : 3.2;
+    setZoom(nextZoom);
+    setPan({ x: 0, y: 0 });
+  };
+
+  const setBoundedZoom = (nextZoom, nextPan = pan) => {
+    const clampedZoom = Math.max(1, Math.min(5, Number(nextZoom.toFixed(2))));
+    setActivePreset(clampedZoom <= 1.02 ? "full" : "custom");
+    setZoom(clampedZoom);
+    setPan(clampedZoom <= 1.02 ? { x: 0, y: 0 } : clampPan(nextPan, clampedZoom));
+  };
+
   useEffect(() => {
-    const step = (delta) => {
-      setZoomed(false);
+    const stepSlide = (delta) => {
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      setActivePreset("full");
       onNav((index + delta + items.length) % items.length);
     };
     const onKey = (e) => {
       if (e.key === "Escape") onClose();
-      if (canNav && e.key === "ArrowLeft") step(-1);
-      if (canNav && e.key === "ArrowRight") step(1);
+      if (canNav && e.key === "ArrowLeft") stepSlide(-1);
+      if (canNav && e.key === "ArrowRight") stepSlide(1);
+      if (e.key === "+" || e.key === "=") {
+        e.preventDefault();
+        setZoom((z) => {
+          const next = Math.min(5, Number((z + 0.5).toFixed(2)));
+          setActivePreset(next <= 1.02 ? "full" : "custom");
+          return next;
+        });
+      }
+      if (e.key === "-") {
+        e.preventDefault();
+        setZoom((z) => {
+          const next = Math.max(1, Number((z - 0.5).toFixed(2)));
+          if (next <= 1.02) {
+            setPan({ x: 0, y: 0 });
+            setActivePreset("full");
+          } else {
+            setActivePreset("custom");
+          }
+          return next;
+        });
+      }
+      if (e.key === "0") {
+        e.preventDefault();
+        setZoom(1);
+        setPan({ x: 0, y: 0 });
+        setActivePreset("full");
+      }
     };
     window.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
@@ -473,37 +562,83 @@ export function ImageLightbox({ items, index, onClose, onNav }) {
   if (!item) return null;
 
   const step = (delta) => {
-    setZoomed(false);
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+    setActivePreset("full");
     onNav((index + delta + items.length) % items.length);
   };
 
-  const handleMouseMove = (e) => {
-    if (!zoomed) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * 100;
-    setOrigin(`${x}% ${y}%`);
+  const handleWheel = (e) => {
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.35 : -0.35;
+    setBoundedZoom(zoom + delta);
   };
+
+  const handlePointerDown = (e) => {
+    if (e.button !== 0) return;
+    didDragRef.current = false;
+    dragRef.current = { startX: e.clientX, startY: e.clientY, origX: pan.x, origY: pan.y };
+    if (zoom > 1) {
+      setDragging(true);
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    }
+  };
+
+  const handlePointerMove = (e) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) didDragRef.current = true;
+    if (zoom <= 1) return;
+    setPan(clampPan({ x: d.origX + dx, y: d.origY + dy }, zoom));
+  };
+
+  const handlePointerUp = (e) => {
+    const wasClick = !didDragRef.current;
+    dragRef.current = null;
+    setDragging(false);
+    if (wasClick && e.button === 0) {
+      if (zoom <= 1.05) {
+        const rect = imgRef.current?.getBoundingClientRect();
+        if (rect) {
+          const offsetX = e.clientX - (rect.left + rect.width / 2);
+          const offsetY = e.clientY - (rect.top + rect.height / 2);
+          const nextZoom = 2.6;
+          setBoundedZoom(nextZoom, { x: -offsetX * (nextZoom - 1), y: -offsetY * (nextZoom - 1) });
+        } else {
+          setBoundedZoom(2.6);
+        }
+      } else if (e.detail === 2) {
+        applyPreset("full");
+      }
+    }
+  };
+
+  const presetOptions = isVertical
+    ? [
+        { key: "full", label: "Full" },
+        { key: "halfbody", label: "Halfbody" },
+        { key: "portrait", label: "Portrait" },
+      ]
+    : [
+        { key: "full", label: "Fit" },
+        { key: "zoom2", label: "2×" },
+        { key: "zoom3", label: "3.2×" },
+      ];
 
   return (
     <dialog
       open
       aria-label={item.alt || "Image preview"}
-      className="fixed inset-0 z-50 m-0 size-full max-w-none max-h-none border-0 bg-[rgba(13,13,13,0.92)] overscroll-contain flex items-center justify-center p-4 sm:p-8"
+      className="fixed inset-0 z-50 m-0 size-full max-w-none max-h-none border-0 bg-[rgba(13,13,13,0.94)] overscroll-contain flex flex-col items-center justify-center p-0 overflow-hidden"
     >
-      <button
-        type="button"
-        tabIndex={-1}
-        onClick={onClose}
-        aria-label="Close lightbox backdrop"
-        className="fixed inset-0 border-0 bg-transparent p-0 cursor-default"
-      />
       <button
         ref={closeBtnRef}
         type="button"
         onClick={onClose}
         aria-label="Close lightbox"
-        className="fixed top-4 right-4 z-20 w-11 h-11 rounded-full bg-[rgba(62,28,31,0.85)] border border-[#65353a] text-[#fffdfd] flex items-center justify-center hover:bg-[#5c262b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc] cursor-pointer"
+        className="fixed top-4 right-4 z-30 w-11 h-11 rounded-full bg-[rgba(62,28,31,0.88)] border border-[#65353a] text-[#fffdfd] flex items-center justify-center hover:bg-[#5c262b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc] cursor-pointer shadow-lg"
       >
         <X size={22} weight="bold" />
       </button>
@@ -513,50 +648,117 @@ export function ImageLightbox({ items, index, onClose, onNav }) {
           type="button"
           onClick={() => step(-1)}
           aria-label="Previous image"
-          className="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[rgba(62,28,31,0.85)] border border-[#65353a] text-[#fffdfd] flex items-center justify-center hover:bg-[#5c262b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc] cursor-pointer"
+          className="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-30 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[rgba(62,28,31,0.88)] border border-[#65353a] text-[#fffdfd] flex items-center justify-center hover:bg-[#5c262b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc] cursor-pointer shadow-lg"
         >
           <CaretLeft size={22} weight="bold" />
         </button>
       )}
 
-      <figure className="relative z-10 flex flex-col items-center justify-center max-w-[92vw] max-h-[90dvh] m-0">
-        <button
-          type="button"
-          aria-label={zoomed ? "Zoom out image" : "Zoom in image"}
-          onMouseMove={handleMouseMove}
-          onClick={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            const x = ((e.clientX - rect.left) / rect.width) * 100;
-            const y = ((e.clientY - rect.top) / rect.height) * 100;
-            setOrigin(`${x}% ${y}%`);
-            setZoomed((z) => !z);
+      {/* Full-viewport interactive pan/zoom stage so tall models are never clipped inside a narrow portrait strip */}
+      <div
+        ref={stageRef}
+        onWheel={handleWheel}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={() => {
+          dragRef.current = null;
+          setDragging(false);
+        }}
+        className={`relative z-10 w-full h-full flex items-center justify-center overflow-hidden select-none touch-none ${
+          zoom > 1 ? (dragging ? "cursor-grabbing" : "cursor-grab") : "cursor-zoom-in"
+        }`}
+      >
+        <img
+          ref={imgRef}
+          src={item.src}
+          alt={item.alt}
+          draggable={false}
+          onLoad={(e) => {
+            setNaturalSize({
+              w: e.currentTarget.naturalWidth || 0,
+              h: e.currentTarget.naturalHeight || 0,
+            });
           }}
-          className={`flex items-center justify-center border-0 bg-transparent p-0 overflow-hidden rounded-lg ${
-            zoomed ? "cursor-zoom-out" : "cursor-zoom-in"
+          style={{
+            transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
+          }}
+          className={`max-w-[92vw] max-h-[76dvh] sm:max-h-[80dvh] w-auto h-auto object-contain select-none will-change-transform ${
+            dragging ? "" : "transition-transform duration-200 ease-out"
           }`}
-        >
-          <img
-            src={item.src}
-            alt={item.alt}
-            style={{ transformOrigin: origin }}
-            className={`max-w-[92vw] max-h-[84dvh] w-auto h-auto object-contain select-none transition-transform duration-200 ${
-              zoomed ? "scale-[2.2]" : "scale-100"
-            }`}
-          />
-        </button>
+        />
+      </div>
+
+      {/* Bottom caption + framing preset & zoom bar */}
+      <div className="fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 max-w-[94vw] pointer-events-none">
         {item.caption && (
-          <figcaption className="mt-3 font-cormorant italic font-bold leading-[1.2] text-[#efe8e9] text-[24px] sm:text-[28px] text-center">
+          <p className="m-0 px-3 py-0.5 rounded-full bg-[#160608]/80 border border-white/10 font-cormorant italic font-bold leading-[1.2] text-[#efe8e9] text-[18px] sm:text-[22px] text-center shadow-sm">
             {item.caption}
-          </figcaption>
+          </p>
         )}
-      </figure>
+
+        <div
+          role="toolbar"
+          aria-label="Image zoom and framing controls"
+          className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 rounded-full bg-[#240a0e]/92 border border-[#efe8e9]/20 backdrop-blur-md px-2.5 sm:px-3 py-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.55)]"
+        >
+          <div className="inline-flex items-center gap-1" role="group" aria-label="View framing">
+            {presetOptions.map((opt) => {
+              const selected = activePreset === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => applyPreset(opt.key)}
+                  className={`min-h-9 sm:min-h-8 px-2.5 sm:px-3 py-1 rounded-full font-raleway font-semibold text-[11.5px] sm:text-[12px] border-0 cursor-pointer transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-[#7dd3fc] ${
+                    selected
+                      ? "bg-[#7dd3fc] text-[#20090c]"
+                      : "bg-white/10 text-[#efe8e9] hover:bg-white/20"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <span aria-hidden="true" className="h-4 w-px bg-[#efe8e9]/20" />
+
+          <div className="inline-flex items-center gap-1">
+            <button
+              type="button"
+              aria-label="Zoom out"
+              disabled={zoom <= 1}
+              onClick={() => setBoundedZoom(zoom - 0.5)}
+              className="size-9 sm:size-8 rounded-full inline-flex items-center justify-center bg-white/10 hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed text-[#efe8e9] border-0 cursor-pointer transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-[#7dd3fc]"
+            >
+              <MagnifyingGlassMinus size={15} weight="bold" aria-hidden="true" className="hidden sm:block" />
+              <Minus size={14} weight="bold" aria-hidden="true" className="sm:hidden" />
+            </button>
+            <span className="min-w-11 text-center font-raleway font-semibold text-[12px] text-[#9be0ff]" aria-live="polite">
+              {Math.round(zoom * 100)}%
+            </span>
+            <button
+              type="button"
+              aria-label="Zoom in"
+              disabled={zoom >= 5}
+              onClick={() => setBoundedZoom(zoom + 0.5)}
+              className="size-9 sm:size-8 rounded-full inline-flex items-center justify-center bg-white/10 hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed text-[#efe8e9] border-0 cursor-pointer transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-[#7dd3fc]"
+            >
+              <MagnifyingGlassPlus size={15} weight="bold" aria-hidden="true" className="hidden sm:block" />
+              <Plus size={14} weight="bold" aria-hidden="true" className="sm:hidden" />
+            </button>
+          </div>
+        </div>
+      </div>
 
       {canNav && (
         <button
           type="button"
           onClick={() => step(1)}
           aria-label="Next image"
-          className="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[rgba(62,28,31,0.85)] border border-[#65353a] text-[#fffdfd] flex items-center justify-center hover:bg-[#5c262b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc] cursor-pointer"
+          className="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-30 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[rgba(62,28,31,0.88)] border border-[#65353a] text-[#fffdfd] flex items-center justify-center hover:bg-[#5c262b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc] cursor-pointer shadow-lg"
         >
           <CaretRight size={22} weight="bold" />
         </button>

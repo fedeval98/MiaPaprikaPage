@@ -4,6 +4,7 @@ import { Navigation, GroupedTabs, ButtonPrimary, MyWork, ContactCTA, Footer, Sec
 import { consts } from "./Consts.js";
 
 const formatUsd = (amount) => `$${amount.toLocaleString("en-US")} USD`;
+const formatEstimateTotal = (total, hasExtras) => (hasExtras ? `Up to ${formatUsd(total)}+` : formatUsd(total));
 
 function ScopeSwitch({ bodyType, onBodyTypeChange }) {
   return (
@@ -243,12 +244,9 @@ function ArtOnlyPanel({ entry, bodyType, onBodyTypeChange, selectedAddons, onTog
 
   return (
     <div className="flex flex-col gap-2.5 w-full text-left">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-raleway uppercase tracking-[0.16em] text-[#5c1a23]/80 text-[10.5px] sm:text-[11px] font-semibold m-0">
-          ✦ LIVE2D MODEL ARTWORK
-        </p>
-        <ScopeSwitch bodyType={bodyType} onBodyTypeChange={onBodyTypeChange} />
-      </div>
+      <p className="font-raleway uppercase tracking-[0.16em] text-[#5c1a23]/80 text-[10.5px] sm:text-[11px] font-semibold m-0">
+        ✦ LIVE2D MODEL ARTWORK
+      </p>
 
       <OptionCardGrid
         label="Live2D Art Model Scopes"
@@ -268,7 +266,7 @@ function ArtOnlyPanel({ entry, bodyType, onBodyTypeChange, selectedAddons, onTog
       <QuickEstimateDrawer
         scopeLabel={scopeLabel}
         summaryPrefix={`Base${selectedAddons.size > 0 ? ` + ${selectedAddons.size} add-on${selectedAddons.size > 1 ? "s" : ""}` : ""}`}
-        estimateValue={`${formatUsd(estimatedTotal)}${extrasTotal > 0 ? "+" : ""}`}
+        estimateValue={formatEstimateTotal(estimatedTotal, extrasTotal > 0)}
         addons={entry.addons}
         addonsOther={entry.addonsOther}
         selectedAddons={selectedAddons}
@@ -327,7 +325,7 @@ function RigOnlyPanel({
       <QuickEstimateDrawer
         scopeLabel={scopeLabel}
         summaryPrefix={`Base${selectedAddons.size > 0 ? ` + ${selectedAddons.size} add-on${selectedAddons.size > 1 ? "s" : ""}` : ""}`}
-        estimateValue={`${formatUsd(estimatedTotal)}${extrasTotal > 0 ? "+" : ""}`}
+        estimateValue={formatEstimateTotal(estimatedTotal, extrasTotal > 0)}
         addons={entry.addons}
         addonsOther={entry.addonsOther}
         selectedAddons={selectedAddons}
@@ -340,7 +338,8 @@ function RigOnlyPanel({
 
 function ArtRigPanel({
   entry,
-  rigTiers,
+  artEntry,
+  rigEntry,
   tierId,
   onTierChange,
   bodyType,
@@ -348,43 +347,52 @@ function ArtRigPanel({
   selectedAddons,
   onToggleAddon,
 }) {
-  const activeTier = rigTiers.find((t) => t.id === tierId) ?? rigTiers[0];
-  const scopeLabel = bodyType === "fullbody" ? "Fullbody" : "Halfbody";
+  const activeTier = rigEntry.tiers.find((t) => t.id === tierId) ?? rigEntry.tiers[0];
+  const artBase = bodyType === "fullbody" ? artEntry.fullbody : artEntry.halfbody;
+  const rigBase = bodyType === "fullbody" ? activeTier.fullbody : activeTier.halfbody;
+  const basePrice = artBase + rigBase;
+  const extrasTotal = entry.addons.reduce((sum, a) => (selectedAddons.has(a.id) ? sum + a.price : sum), 0);
+  const estimatedTotal = basePrice + extrasTotal;
+  const scopeSpec = entry.scopes[bodyType];
+  const combinedFeatures = [scopeSpec.artFeature, ...entry.sharedArtFeatures, ...activeTier.features];
 
   return (
     <div className="flex flex-col gap-2.5 w-full text-left">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-raleway uppercase tracking-[0.16em] text-[#5c1a23]/80 text-[10.5px] sm:text-[11px] font-semibold m-0">
-          ✦ COMPLETE ART + RIG PACKAGE
+          ✦ {entry.title} TIERS
         </p>
         <ScopeSwitch bodyType={bodyType} onBodyTypeChange={onBodyTypeChange} />
       </div>
 
       <OptionCardGrid
-        label="Art and Rig Tier Preference"
-        options={rigTiers.map((tier) => ({
-          key: tier.id,
-          code: `Art + ${tier.code}`,
-          badge: tier.badge,
-          title: tier.name,
-          price: "Custom Quote",
-          subtitle: tier.summary,
-        }))}
+        label="Art and Rig Combined Tiers"
+        options={rigEntry.tiers.map((tier) => {
+          const rigPrice = bodyType === "fullbody" ? tier.fullbody : tier.halfbody;
+          return {
+            key: tier.id,
+            code: `Art + ${tier.code}`,
+            badge: tier.badge,
+            title: tier.name,
+            price: formatUsd(artBase + rigPrice),
+            subtitle: `Art $${artBase.toLocaleString("en-US")} + Rig $${rigPrice.toLocaleString("en-US")}`,
+          };
+        })}
         selectedKey={tierId}
         onSelect={onTierChange}
       />
 
       <PackageDetailsCard
-        heading={`✧ Art Only + Rig ${activeTier.code} (${activeTier.name})`}
-        tagline={entry.tagline}
-        features={entry.sharedArtFeatures}
+        heading={`✧ Art + Rig ${activeTier.code} (${activeTier.name}) — ${scopeSpec.label}`}
+        tagline={scopeSpec.tagline}
+        features={combinedFeatures}
         note={entry.note}
       />
 
       <QuickEstimateDrawer
-        scopeLabel={`${scopeLabel} · ${activeTier.code}`}
-        summaryPrefix={`Quote${selectedAddons.size > 0 ? ` + ${selectedAddons.size} add-on${selectedAddons.size > 1 ? "s" : ""}` : ""}`}
-        estimateValue="Pricing up to discussion"
+        scopeLabel={`${scopeSpec.label} · ${activeTier.code}`}
+        summaryPrefix={`Base${selectedAddons.size > 0 ? ` + ${selectedAddons.size} add-on${selectedAddons.size > 1 ? "s" : ""}` : ""}`}
+        estimateValue={formatEstimateTotal(estimatedTotal, extrasTotal > 0)}
         addons={entry.addons}
         addonsOther={entry.addonsOther}
         selectedAddons={selectedAddons}
@@ -411,8 +419,11 @@ function VtuberModels({ onSelectContact }) {
   const artEntry = modelTabs.content[0];
   const rigEntry = modelTabs.content[1];
   const bundleEntry = modelTabs.content[2];
-  const [modelBodyType, setModelBodyType] = useState("fullbody");
+  const [artBodyType, setArtBodyType] = useState("fullbody");
+  const [rigBodyType, setRigBodyType] = useState("fullbody");
+  const [bundleBodyType, setBundleBodyType] = useState("fullbody");
   const [rigTierId, setRigTierId] = useState(rigEntry.defaultTier ?? 2);
+  const [bundleTierId, setBundleTierId] = useState(rigEntry.defaultTier ?? 2);
   const [artAddons, setArtAddons] = useState(() => new Set());
   const [rigAddons, setRigAddons] = useState(() => new Set());
   const [bundleAddons, setBundleAddons] = useState(() => new Set());
@@ -421,14 +432,14 @@ function VtuberModels({ onSelectContact }) {
 
   const handleModelContact = () => {
     if (!onSelectContact) return;
-    const scopeLabel = modelBodyType === "fullbody" ? "Fullbody" : "Halfbody";
 
     if (tab === 0) {
-      const basePrice = modelBodyType === "fullbody" ? artEntry.fullbody : artEntry.halfbody;
+      const scopeLabel = artBodyType === "fullbody" ? "Fullbody" : "Halfbody";
+      const basePrice = artBodyType === "fullbody" ? artEntry.fullbody : artEntry.halfbody;
       const chosenAddons = artEntry.addons.filter((a) => artAddons.has(a.id));
       const extrasTotal = chosenAddons.reduce((sum, a) => sum + a.price, 0);
       const estimatedTotal = basePrice + extrasTotal;
-      const estimateStr = `${formatUsd(estimatedTotal)}${extrasTotal > 0 ? "+" : ""}`;
+      const estimateStr = formatEstimateTotal(estimatedTotal, extrasTotal > 0);
       const addonsText = chosenAddons.length > 0 ? ` + ${chosenAddons.map((a) => a.label).join(", ")}` : "";
       const descriptionLines = [
         "Selected Package: Live2D Artwork (Art Only)",
@@ -460,12 +471,13 @@ function VtuberModels({ onSelectContact }) {
     }
 
     if (tab === 1) {
+      const scopeLabel = rigBodyType === "fullbody" ? "Fullbody" : "Halfbody";
       const tier = rigEntry.tiers.find((t) => t.id === rigTierId) ?? rigEntry.tiers[0];
-      const basePrice = modelBodyType === "fullbody" ? tier.fullbody : tier.halfbody;
+      const basePrice = rigBodyType === "fullbody" ? tier.fullbody : tier.halfbody;
       const chosenAddons = rigEntry.addons.filter((a) => rigAddons.has(a.id));
       const extrasTotal = chosenAddons.reduce((sum, a) => sum + a.price, 0);
       const estimatedTotal = basePrice + extrasTotal;
-      const estimateStr = `${formatUsd(estimatedTotal)}${extrasTotal > 0 ? "+" : ""}`;
+      const estimateStr = formatEstimateTotal(estimatedTotal, extrasTotal > 0);
       const addonsText = chosenAddons.length > 0 ? ` + ${chosenAddons.map((a) => a.label).join(", ")}` : "";
       const descriptionLines = [
         `Selected Package: Live2D Rigging — ${tier.code} (${tier.name})`,
@@ -496,33 +508,40 @@ function VtuberModels({ onSelectContact }) {
       return;
     }
 
-    const tier = rigEntry.tiers.find((t) => t.id === rigTierId) ?? rigEntry.tiers[0];
+    const tier = rigEntry.tiers.find((t) => t.id === bundleTierId) ?? rigEntry.tiers[0];
+    const scopeLabel = bundleBodyType === "fullbody" ? "Fullbody" : "Halfbody";
+    const artBase = bundleBodyType === "fullbody" ? artEntry.fullbody : artEntry.halfbody;
+    const rigBase = bundleBodyType === "fullbody" ? tier.fullbody : tier.halfbody;
+    const basePrice = artBase + rigBase;
     const chosenAddons = bundleEntry.addons.filter((a) => bundleAddons.has(a.id));
+    const extrasTotal = chosenAddons.reduce((sum, a) => sum + a.price, 0);
+    const estimatedTotal = basePrice + extrasTotal;
+    const estimateStr = formatEstimateTotal(estimatedTotal, extrasTotal > 0);
     const addonsText = chosenAddons.length > 0 ? ` + ${chosenAddons.map((a) => a.label).join(", ")}` : "";
     const descriptionLines = [
-      `Selected Package: Live2D Artwork + Rigging (${tier.code} ${tier.name})`,
-      `Scope: ${scopeLabel}`,
+      `Selected Package: Live2D Artwork + Rigging — Art + ${tier.code} (${tier.name})`,
+      `Scope: ${scopeLabel} (${formatUsd(artBase)} Art + ${formatUsd(rigBase)} Rig = ${formatUsd(basePrice)})`,
       ...(chosenAddons.length > 0
-        ? ["Requested Add-ons:", ...chosenAddons.map((a) => `- ${a.label}`)]
+        ? ["Add-ons:", ...chosenAddons.map((a) => `- ${a.label} (${a.priceLabel})`)]
         : []),
-      "Estimated Budget: Pricing up to discussion",
+      `Estimated Total: ${estimateStr}`,
       "",
       "Message Details:",
     ];
     onSelectContact({
       key: Date.now(),
       commissionType: "Live2D Artwork + Rigging",
-      budget: "Pricing up to discussion",
+      budget: estimateStr,
       subjectLabel: `Live2D Art + Rig (${tier.code} ${tier.name} · ${scopeLabel})`,
-      summary: `Live2D Art + Rig — ${tier.code} (${tier.name}) · ${scopeLabel}${addonsText} · Custom Quote`,
+      summary: `Live2D Art + Rig — ${tier.code} (${tier.name}) · ${scopeLabel} (${formatUsd(basePrice)})${addonsText} · Est. ${estimateStr}`,
       descriptionText: `${descriptionLines.join("\n")}\n`,
       details: [
         `Package: Art + Rig (${tier.code} — ${tier.name})`,
-        `Scope: ${scopeLabel}`,
+        `Scope: ${scopeLabel} (${formatUsd(artBase)} Art + ${formatUsd(rigBase)} Rig)`,
         ...(chosenAddons.length > 0
-          ? [`Add-ons: ${chosenAddons.map((a) => a.label).join(", ")}`]
+          ? [`Add-ons: ${chosenAddons.map((a) => `${a.label} (${a.priceLabel})`).join(", ")}`]
           : []),
-        "Quote: Pricing up to discussion",
+        `Estimated Total: ${estimateStr}`,
       ],
     });
   };
@@ -558,8 +577,8 @@ function VtuberModels({ onSelectContact }) {
               {tab === 0 && (
                 <ArtOnlyPanel
                   entry={artEntry}
-                  bodyType={modelBodyType}
-                  onBodyTypeChange={setModelBodyType}
+                  bodyType={artBodyType}
+                  onBodyTypeChange={setArtBodyType}
                   selectedAddons={artAddons}
                   onToggleAddon={(id) => toggleSetValue(setArtAddons, id)}
                 />
@@ -569,8 +588,8 @@ function VtuberModels({ onSelectContact }) {
                   entry={rigEntry}
                   tierId={rigTierId}
                   onTierChange={setRigTierId}
-                  bodyType={modelBodyType}
-                  onBodyTypeChange={setModelBodyType}
+                  bodyType={rigBodyType}
+                  onBodyTypeChange={setRigBodyType}
                   selectedAddons={rigAddons}
                   onToggleAddon={(id) => toggleSetValue(setRigAddons, id)}
                 />
@@ -578,11 +597,12 @@ function VtuberModels({ onSelectContact }) {
               {tab === 2 && (
                 <ArtRigPanel
                   entry={bundleEntry}
-                  rigTiers={rigEntry.tiers}
-                  tierId={rigTierId}
-                  onTierChange={setRigTierId}
-                  bodyType={modelBodyType}
-                  onBodyTypeChange={setModelBodyType}
+                  artEntry={artEntry}
+                  rigEntry={rigEntry}
+                  tierId={bundleTierId}
+                  onTierChange={setBundleTierId}
+                  bodyType={bundleBodyType}
+                  onBodyTypeChange={setBundleBodyType}
                   selectedAddons={bundleAddons}
                   onToggleAddon={(id) => toggleSetValue(setBundleAddons, id)}
                 />
@@ -651,8 +671,8 @@ function Illustrations({ onSelectContact }) {
   const [extraChars, setExtraChars] = useState(0);
   const illusTabs = consts.prices("illustrations");
   const active = illusTabs.content[tab];
-  const minEstimate = active.minPrice + extraChars * active.extraCharPrice;
-  const estimateStr = `${formatUsd(minEstimate)}+`;
+  const maxEstimate = active.maxPrice + extraChars * active.extraCharPrice;
+  const estimateStr = `${formatUsd(maxEstimate)}+`;
 
   const handleIllustrationContact = () => {
     if (!onSelectContact) return;
@@ -662,22 +682,22 @@ function Illustrations({ onSelectContact }) {
       ...(extraChars > 0
         ? [`Add-on: ${extraChars} Extra character${extraChars > 1 ? "s" : ""} (${active.extraCharLabel} each)`]
         : []),
-      `Estimated Starting Budget: ${estimateStr}`,
+      `Estimated Max Budget: Up to ${estimateStr}`,
       "",
       "Message Details:",
     ];
     onSelectContact({
       key: Date.now(),
       commissionType: "Illustration",
-      budget: estimateStr,
+      budget: `Up to ${estimateStr}`,
       subjectLabel: `Illustration (${active.title}${extrasText})`,
-      summary: `Illustration — ${active.title} (${active.rangeLabel})${extrasText} · Est. from ${estimateStr}`,
+      summary: `Illustration — ${active.title} (${active.rangeLabel})${extrasText} · Est. up to ${estimateStr}`,
       descriptionText: `${descriptionLines.join("\n")}\n`,
       details: [
         `Scope: ${active.title} (${active.scopeDesc})`,
         `Base range: ${active.rangeLabel}`,
         ...(extraChars > 0 ? [`Extra characters: ${extraChars} (${active.extraCharLabel} each)`] : []),
-        `Starting estimate: ${estimateStr}`,
+        `Max estimate: Up to ${estimateStr}`,
       ],
     });
   };
@@ -766,8 +786,8 @@ function Illustrations({ onSelectContact }) {
                   Quick Estimate ({active.title})
                 </span>
                 <span className="font-raleway text-[12.5px] sm:text-[13px] text-[#efe8e9]/90">
-                  Starting from{extraChars > 0 ? ` (+${extraChars} extra)` : ""}:{" "}
-                  <strong className="text-white text-[14.5px] sm:text-[15.5px]">{estimateStr}</strong>
+                  Max base{extraChars > 0 ? ` + ${extraChars} extra` : ""}:{" "}
+                  <strong className="text-white text-[14.5px] sm:text-[15.5px]">Up to {estimateStr}</strong>
                 </span>
               </div>
 

@@ -149,7 +149,7 @@ function Hero() {
           <div className="flex flex-col items-center md:items-start gap-2 pt-1.5">
             <SocialLinks
               size={24}
-              className="justify-center md:justify-start rounded-full bg-[#1a0508]/55 backdrop-blur-xs border border-[#efe8e9]/15 px-2.5 py-0.5"
+              className="sm:justify-center md:justify-start rounded-2xl sm:rounded-full bg-[#1a0508]/55 backdrop-blur-xs border border-[#efe8e9]/15 px-3 py-1 sm:px-2.5 sm:py-0.5"
             />
             <p className="font-raleway leading-[1.2] text-[#efe8e9]/70 text-[12px] m-0">
               Page updated 25-11-2026
