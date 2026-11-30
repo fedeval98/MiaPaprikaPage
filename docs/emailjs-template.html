@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{subject}}</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#1a0508;font-family:'Raleway','Helvetica Neue',Arial,sans-serif;color:#2b1719;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#1a0508;background-image:linear-gradient(180deg,#2e090f 0%,#1a0508 100%);padding:32px 14px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="max-width:600px;width:100%;background-color:#faf5f6;border-radius:16px;overflow:hidden;border:1px solid #65353a;box-shadow:0 20px 48px rgba(0,0,0,0.45);">
+            <!-- Brand Header -->
+            <tr>
+              <td align="center" style="background-color:#26080d;background-image:radial-gradient(circle at 50% 0%,#5c1a23 0%,#26080d 75%);padding:28px 24px 22px;border-bottom:3px solid #7dd3fc;">
+                <img
+                  src="https://pub-ab127bd808a04af0b937365274f34fba.r2.dev/figma/main-logo.png"
+                  alt="Mia Paprika"
+                  width="190"
+                  style="display:block;border:0;outline:none;text-decoration:none;width:190px;max-width:100%;height:auto;margin:0 auto 10px;"
+                />
+                <p style="margin:0;font-family:'Raleway',Arial,sans-serif;font-size:11px;letter-spacing:2.4px;text-transform:uppercase;color:#9be0ff;font-weight:700;">
+                  Commission Request Verification
+                </p>
+                <h1 style="margin:6px 0 0;font-family:'Cormorant Garamond',Georgia,serif;font-size:28px;line-height:1.15;font-weight:600;color:#efe8e9;">
+                  {{subject}}
+                </h1>
+              </td>
+            </tr>
+
+            <!-- Verification Notice -->
+            <tr>
+              <td style="padding:22px 26px 0;">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#efe8e9;border:1px solid #d9c8cb;border-left:4px solid #5c1a23;border-radius:10px;">
+                  <tr>
+                    <td style="padding:13px 16px;font-size:13px;line-height:1.5;color:#3a161b;">
+                      <strong style="color:#5c1a23;">Verification Copy:</strong>
+                      {{auto_notice}}
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- Client & Package Details -->
+            <tr>
+              <td style="padding:18px 26px 0;">
+                <p style="margin:0 0 10px;font-size:11px;letter-spacing:1.8px;text-transform:uppercase;color:#5c1a23;font-weight:700;">
+                  &#10023; Request Summary
+                </p>
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#ffffff;border:1px solid #e6dadc;border-radius:12px;border-collapse:separate;">
+                  <tr>
+                    <td style="padding:11px 16px;border-bottom:1px solid #f0e8ea;width:36%;font-size:12px;text-transform:uppercase;letter-spacing:0.8px;color:#6e3a42;font-weight:700;">
+                      Client
+                    </td>
+                    <td style="padding:11px 16px;border-bottom:1px solid #f0e8ea;font-size:14px;color:#20090c;font-weight:600;">
+                      {{client_name}}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:11px 16px;border-bottom:1px solid #f0e8ea;font-size:12px;text-transform:uppercase;letter-spacing:0.8px;color:#6e3a42;font-weight:700;">
+                      Reply Email
+                    </td>
+                    <td style="padding:11px 16px;border-bottom:1px solid #f0e8ea;font-size:14px;color:#5c1a23;">
+                      <a href="mailto:{{client_email}}" style="color:#5c1a23;text-decoration:underline;">{{client_email}}</a>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:11px 16px;border-bottom:1px solid #f0e8ea;font-size:12px;text-transform:uppercase;letter-spacing:0.8px;color:#6e3a42;font-weight:700;">
+                      Commission Type
+                    </td>
+                    <td style="padding:11px 16px;border-bottom:1px solid #f0e8ea;font-size:14px;color:#20090c;font-weight:600;">
+                      {{commission_type}}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:11px 16px;border-bottom:1px solid #f0e8ea;font-size:12px;text-transform:uppercase;letter-spacing:0.8px;color:#6e3a42;font-weight:700;">
+                      Estimated Budget
+                    </td>
+                    <td style="padding:11px 16px;border-bottom:1px solid #f0e8ea;font-size:14px;color:#5c1a23;font-weight:700;">
+                      {{budget}}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:11px 16px;font-size:12px;text-transform:uppercase;letter-spacing:0.8px;color:#6e3a42;font-weight:700;vertical-align:top;">
+                      Selected Package
+                    </td>
+                    <td style="padding:11px 16px;font-size:13.5px;line-height:1.45;color:#20090c;">
+                      {{selected_package}}
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- Message Body -->
+            <tr>
+              <td style="padding:18px 26px 0;">
+                <p style="margin:0 0 8px;font-size:11px;letter-spacing:1.8px;text-transform:uppercase;color:#5c1a23;font-weight:700;">
+                  &#10023; Message &amp; Specifications
+                </p>
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#ffffff;border:1px solid #e6dadc;border-radius:12px;">
+                  <tr>
+                    <td style="padding:15px 16px;font-size:14px;line-height:1.55;color:#2b1719;">
+                      <div style="margin:0;white-space:pre-line;word-break:break-word;font-family:'Raleway','Helvetica Neue',Arial,sans-serif;">{{description}}</div>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- References Note -->
+            <tr>
+              <td style="padding:14px 26px 0;">
+                <p style="margin:0;font-size:12.5px;line-height:1.45;color:#5c1a23;">
+                  <strong>References:</strong> {{references_note}}
+                </p>
+              </td>
+            </tr>
+
+            <!-- Footer -->
+            <tr>
+              <td align="center" style="padding:22px 26px 26px;">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-top:1px solid #e6dadc;">
+                  <tr>
+                    <td align="center" style="padding-top:18px;">
+                      <img
+                        src="https://pub-ab127bd808a04af0b937365274f34fba.r2.dev/figma/chibi-mia.png"
+                        alt="Mia Paprika Chibi"
+                        width="86"
+                        style="display:block;border:0;width:86px;max-width:100%;height:auto;margin:0 auto 8px;"
+                      />
+                      <p style="margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-size:18px;font-weight:600;color:#20090c;">
+                        Mia Paprika &middot; Live2D Artist &amp; Illustrator
+                      </p>
+                      <p style="margin:4px 0 0;font-size:12px;color:#6e3a42;">
+                        Reply directly to this email thread to share extra references or follow up.
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

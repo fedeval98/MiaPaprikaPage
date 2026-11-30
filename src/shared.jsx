@@ -1233,51 +1233,76 @@ export function ContactCTA({ prefill = null, onClearPrefill }) {
       `Both your email (${clientEmail}) and Mia Paprika (${consts.contactEmail()}) have been placed in copy. ` +
       `You will receive a reply from Mia Paprika soon—feel free to expand on your message by replying to this email.`;
 
-    const lines = [
-      autoNotice,
-      "",
+    const baseDetails = [
       `Name: ${name.trim()}`,
       `Email: ${clientEmail}`,
       `Commission Type: ${commissionType}`,
       ...(budget.trim() ? [`Estimated Budget: ${budget.trim()}`] : []),
+      ...(prefill?.summary && !description.includes("Selected Package:")
+        ? ["", `Selected Package: ${prefill.summary}`, ...(prefill.details ?? []).map((d) => `- ${d}`)]
+        : []),
+      ...(description.includes("Message Details:") ? ["", description.trim()] : ["", "Message Details:", description.trim()]),
     ];
-    if (prefill?.summary && !description.includes("Selected Package:")) {
-      lines.push("", `Selected Package: ${prefill.summary}`);
-      if (prefill.details?.length) {
-        lines.push(...prefill.details.map((d) => `- ${d}`));
-      }
-    }
-    lines.push("", "Message Details:", description.trim());
-    if (files.length > 0) {
-      lines.push("", `Reference files (${files.length}): ${files.map((f) => f.name).join(", ")}`);
-    }
+    const body = [
+      autoNotice,
+      "",
+      ...baseDetails,
+      ...(files.length > 0 ? ["", `Reference files (${files.length}): ${files.map((f) => f.name).join(", ")}`] : []),
+    ].join("\n");
+    const gmailBody = [
+      ...baseDetails,
+      ...(files.length > 0 ? ["", `Note: Please remember to attach reference files (${files.map((f) => f.name).join(", ")}).`] : []),
+    ].join("\n");
     const subjectPart = prefill?.subjectLabel || commissionType;
     const subject = `Commission Request — ${subjectPart} (${name.trim()})`;
-    const body = lines.join("\n");
+    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(consts.contactEmail())}&cc=${encodeURIComponent(clientEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(gmailBody)}`;
     return {
       autoNotice,
       clientEmail,
       subject,
       body,
-      mailtoUrl: `mailto:${consts.contactEmail()}?cc=${encodeURIComponent(clientEmail)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
+      gmailUrl,
     };
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (sending) return;
+  const emailJsConfig = consts.emailJs();
 
-    const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
-    if (totalBytes > MAX_DIRECT_ATTACHMENT_BYTES) {
-      setSendError("Attached files exceed the 10 MB limit. Remove large files and share a Drive link in Description instead.");
-      return;
+  const sendViaEmailJs = async (fallback) => {
+    const referencesNote =
+      files.length > 0
+        ? `Listed ${files.length} file(s): ${files.map((f) => f.name).join(", ")} (remember to attach or share via Google Drive when replying).`
+        : "None attached (share Drive links in Description or reply to this email thread).";
+
+    const response = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        service_id: emailJsConfig.serviceId,
+        template_id: emailJsConfig.templateId,
+        user_id: emailJsConfig.publicKey,
+        template_params: {
+          to_email: consts.contactEmail(),
+          client_name: name.trim(),
+          client_email: fallback.clientEmail,
+          commission_type: commissionType,
+          budget: budget.trim() || "Not specified",
+          selected_package: prefill?.summary || `${commissionType} (Custom Request)`,
+          description: description.trim(),
+          auto_notice: fallback.autoNotice,
+          subject: fallback.subject,
+          references_note: referencesNote,
+        },
+      }),
+    });
+    if (!response.ok) {
+      const errText = await response.text().catch(() => "");
+      throw new Error(errText || `EmailJS request failed (${response.status})`);
     }
+  };
 
-    setSending(true);
-    setSendError("");
-    const fallback = buildSummaryText();
+  const sendViaFormSubmit = async (fallback) => {
     const endpoint = consts.contactEndpoint();
-    const ccRecipients = endpoint.includes(consts.contactEmail())
+    const ccRecipients = endpoint.startsWith("https://formsubmit.co/")
       ? fallback.clientEmail
       : `${fallback.clientEmail}, ${consts.contactEmail()}`;
 
@@ -1298,18 +1323,45 @@ export function ContactCTA({ prefill = null, onClearPrefill }) {
       formData.append("attachment[]", file);
     }
 
-    try {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { Accept: "application/json" },
-        body: formData,
-      });
-      const result = await response.json().catch(() => ({}));
-      const ok = response.ok && result.success !== false && result.success !== "false";
-      if (!ok) {
-        throw new Error(result.message || `Request failed (${response.status})`);
-      }
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { Accept: "application/json" },
+      body: formData,
+    });
+    const result = await response.json().catch(() => ({}));
+    const ok = response.ok && result.success !== false && result.success !== "false";
+    if (!ok) {
+      throw new Error(result.message || `Request failed (${response.status})`);
+    }
+  };
 
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (sending) return;
+
+    if (!emailJsConfig.configured) {
+      const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
+      if (totalBytes > MAX_DIRECT_ATTACHMENT_BYTES) {
+        setSendError("Attached files exceed the 10 MB limit. Remove large files and share a Drive link in Description instead.");
+        return;
+      }
+    }
+
+    const fallback = buildSummaryText();
+    if (honey.trim()) {
+      setSubmission({ ...fallback, summary: prefill?.summary ?? commissionType });
+      return;
+    }
+
+    setSending(true);
+    setSendError("");
+
+    try {
+      if (emailJsConfig.configured) {
+        await sendViaEmailJs(fallback);
+      } else {
+        await sendViaFormSubmit(fallback);
+      }
       setSubmission({
         ...fallback,
         summary: prefill?.summary ?? commissionType,
@@ -1317,11 +1369,15 @@ export function ContactCTA({ prefill = null, onClearPrefill }) {
       setCopied(false);
     } catch (err) {
       const rawMsg = err instanceof Error ? err.message : "";
-      const needsActivation = /activate|verify|confirm/iu.test(rawMsg);
+      console.error("Contact submission error:", rawMsg || err);
+      const needsActivation = /activat|verify|confirm/iu.test(rawMsg);
+      const needsGmailScope = /insufficient authentication scopes|gmail_api/iu.test(rawMsg);
       setSendError(
         needsActivation
-          ? `The form endpoint still needs first-time activation in ${consts.contactEmail()}'s inbox. Check your email for FormSubmit's activation link, or send directly via Email App below.`
-          : "Could not send automatically right now. Please try again or use the direct email option below."
+          ? `Direct auto-send still needs one-time activation in ${consts.contactEmail()}'s inbox (check Inbox/Spam for FormSubmit's link). Meanwhile, open Gmail below with your request ready to send.`
+          : needsGmailScope
+            ? "EmailJS needs Gmail's 'Send email on your behalf' permission. Reconnect the Gmail service in EmailJS and check that box, or use Open in Gmail below."
+            : `Could not send automatically right now${rawMsg ? ` (${rawMsg.slice(0, 120)})` : ""}. Open Gmail below with your full commission request pre-filled, or copy the text.`
       );
     } finally {
       setSending(false);
@@ -1520,6 +1576,11 @@ export function ContactCTA({ prefill = null, onClearPrefill }) {
                     If you&apos;re requesting rigging or animation, please include your PSD file. For art, If you don&apos;t have any references yet, that&apos;s totally fine! Just try to describe your idea in as much detail as you can.
                   </p>
                   <FileUpload files={files} setFiles={setFiles} />
+                  {emailJsConfig.configured && files.length > 0 && (
+                    <p className="font-raleway text-[#5c1a23] text-[11.5px] leading-snug w-full m-0">
+                      Note: Selected filenames will be listed in the email; for large PSD/art files, paste a Google Drive link in Description or attach them when replying to your verification email.
+                    </p>
+                  )}
                 </div>
 
                 {sendError && (
@@ -1528,15 +1589,17 @@ export function ContactCTA({ prefill = null, onClearPrefill }) {
                     {fallbackDraft && (
                       <div className="flex flex-wrap items-center gap-2">
                         <a
-                          href={fallbackDraft.mailtoUrl}
-                          className="inline-flex items-center justify-center min-h-11 md:min-h-8 px-3 py-1 rounded bg-[#5c1a23] text-[#efe8e9] font-raleway font-semibold text-[12px] no-underline"
+                          href={fallbackDraft.gmailUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center min-h-11 md:min-h-8 px-3.5 py-1 rounded bg-[#5c1a23] hover:bg-[#45141a] text-[#efe8e9] font-raleway font-semibold text-[12px] no-underline transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5c1a23]"
                         >
-                          Send via Email App
+                          Open in Gmail
                         </a>
                         <button
                           type="button"
                           onClick={() => copyRequest(fallbackDraft.body)}
-                          className="inline-flex items-center justify-center min-h-11 md:min-h-8 px-3 py-1 rounded border border-[#5c1a23]/30 bg-white text-[#5c1a23] font-raleway font-semibold text-[12px] cursor-pointer"
+                          className="inline-flex items-center justify-center min-h-11 md:min-h-8 px-3 py-1 rounded border border-[#5c1a23]/30 bg-white hover:bg-[#f4e8ea] text-[#5c1a23] font-raleway font-semibold text-[12px] cursor-pointer transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5c1a23]"
                         >
                           {copied ? "Copied!" : "Copy Request Text"}
                         </button>

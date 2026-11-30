@@ -230,7 +230,12 @@ const PRICING = {
 
 const CONTACT_EMAIL = "miapaprikacontact@gmail.com";
 const CONTACT_ENDPOINT =
-  (import.meta.env.VITE_CONTACT_ENDPOINT ?? "").trim() || `https://formsubmit.co/ajax/${CONTACT_EMAIL}`;
+  (import.meta.env.VITE_CONTACT_ENDPOINT ?? "").trim() || "https://formsubmit.co/ajax/23bf91a458650a340519b69507677168";
+const EMAILJS = {
+  serviceId: (import.meta.env.VITE_EMAILJS_SERVICE_ID ?? "").trim(),
+  templateId: (import.meta.env.VITE_EMAILJS_TEMPLATE_ID ?? "").trim(),
+  publicKey: (import.meta.env.VITE_EMAILJS_PUBLIC_KEY ?? "").trim(),
+};
 
 const SOCIALS = [
   { name: "Twitch", href: "https://www.twitch.tv/miapaprika", iconKey: "twitch" },
@@ -644,6 +649,14 @@ export const consts = {
   /** Returns intrinsic `[width, height]` pixels for a client portrait key. */
   clientDimensions(file) {
     return CLIENT_DIMENSIONS[file] ?? null;
+  },
+
+  /** Returns EmailJS configuration when `VITE_EMAILJS_*` variables are provided. */
+  emailJs() {
+    return {
+      ...EMAILJS,
+      configured: Boolean(EMAILJS.serviceId && EMAILJS.templateId && EMAILJS.publicKey),
+    };
   },
 
   /** Returns Terms & Conditions sections. */
