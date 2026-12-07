@@ -1426,6 +1426,16 @@ export default function Admin() {
   const [historyItems, setHistoryItems] = useState([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [confirmAction, setConfirmAction] = useState(null);
+
+  useEffect(() => {
+    if (!confirmAction) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape" && !saving) setConfirmAction(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [confirmAction, saving]);
 
   useEffect(() => {
     setPreviewSections(null);
@@ -1749,21 +1759,46 @@ export default function Admin() {
                     <button type="button" onClick={handleLoadHistory} className={BTN_SECONDARY}>
                       <ClockCounterClockwise size={16} /> Historial
                     </button>
-                    <button type="button" onClick={handleSeedAllDefaults} disabled={saving} className={BTN_SECONDARY}>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() =>
+                        setConfirmAction({
+                          title: "¿Restaurar todo el sitio original?",
+                          message:
+                            "Vas a reemplazar TODAS las secciones (Inicio, Comisiones, Portfolio, Términos y Redes) con los textos e imágenes originales de fábrica y publicar esto directo en la nube. ¿Querés continuar?",
+                          confirmLabel: "Sí, restaurar todo",
+                          onConfirm: async () => {
+                            setConfirmAction(null);
+                            await handleSeedAllDefaults();
+                          },
+                        })
+                      }
+                      className={BTN_SECONDARY}
+                    >
                       Restaurar todo original
                     </button>
                   </>
                 )}
                 <button
                   type="button"
-                  onClick={() => {
-                    const fresh = buildDefaultCmsSections()[activeTab];
-                    updateTabDraft(activeTab, structuredClone(fresh));
-                    setBanner({
-                      type: "success",
-                      text: `Se cargaron los textos originales en "${activeTabLabel}". Tocá "Guardar cambios" para aplicarlos.`,
-                    });
-                  }}
+                  disabled={saving}
+                  onClick={() =>
+                    setConfirmAction({
+                      title: `¿Restaurar "${activeTabLabel}" original?`,
+                      message: `Se van a descartar los cambios que hiciste en "${activeTabLabel}" y se van a cargar los valores originales (vas a poder revisarlos antes de tocar "Guardar cambios").`,
+                      confirmLabel: "Sí, restaurar pestaña",
+                      onConfirm: () => {
+                        const fresh = buildDefaultCmsSections()[activeTab];
+                        updateTabDraft(activeTab, structuredClone(fresh));
+                        setConfirmAction(null);
+                        setBanner({
+                          type: "success",
+                          text: `Se cargaron los textos originales en "${activeTabLabel}". Tocá "Guardar cambios" para aplicarlos.`,
+                        });
+                      },
+                    })
+                  }
                   className={BTN_SECONDARY}
                 >
                   Restaurar pestaña
@@ -1848,6 +1883,57 @@ export default function Admin() {
           </div>
         )}
       </main>
+
+      {confirmAction && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="confirm-dialog-title"
+          aria-describedby="confirm-dialog-desc"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
+          onClick={() => {
+            if (!saving) setConfirmAction(null);
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[#5c1a23]/20 bg-white p-6 shadow-2xl flex flex-col gap-4 text-[#20090c]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="shrink-0 mt-0.5 size-9 rounded-full bg-[#fdecef] border border-[#8f1d27]/25 flex items-center justify-center text-[#8f1d27]">
+                <WarningCircle size={20} weight="bold" />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <h2 id="confirm-dialog-title" className="font-cormorant font-bold text-[24px] leading-tight m-0 text-[#20090c]">
+                  {confirmAction.title}
+                </h2>
+                <p id="confirm-dialog-desc" className="font-raleway text-[13.5px] leading-relaxed text-[#4f3b3e] m-0">
+                  {confirmAction.message}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#5c1a23]/12">
+              <button
+                type="button"
+                disabled={saving}
+                autoFocus
+                onClick={() => setConfirmAction(null)}
+                className={BTN_SECONDARY}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => confirmAction.onConfirm()}
+                className="inline-flex items-center justify-center gap-2 min-h-11 px-5 rounded-md border-0 bg-[#8f1d27] hover:bg-[#6d121a] disabled:opacity-50 text-white font-raleway font-semibold text-[13.5px] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8f1d27]"
+              >
+                {confirmAction.confirmLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
