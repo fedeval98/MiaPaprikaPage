@@ -660,7 +660,7 @@ function VtuberModels({ onSelectContact }) {
                 className="size-full object-contain object-center p-2.5 sm:p-4 transition-transform duration-300 group-hover:scale-[1.02]"
                 src={showcaseArt}
                 srcSet={showcaseSrcSet}
-                sizes="(max-width: 767px) 144px, 540px"
+                sizes="(max-width: 767px) 320px, 900px"
               />
             </div>
             <span
@@ -774,7 +774,7 @@ function Illustrations({ onSelectContact }) {
               style={active.artStyle}
               src={sampleImage}
               srcSet={sampleSrcSet}
-              sizes="(max-width: 767px) 420px, 768px"
+              sizes="(max-width: 767px) 750px, 1100px"
             />
           </div>
 

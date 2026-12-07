@@ -130,7 +130,7 @@ function Gallery() {
                           className="w-full aspect-video object-contain"
                           src={item.src}
                           srcSet={consts.srcSet(item.src)}
-                          sizes="(max-width: 767px) 380px, 768px"
+                          sizes="(max-width: 767px) 95vw, 1200px"
                         />
                       ) : (
                         <div className="w-full aspect-video bg-[#0d0d0d]" />
@@ -219,12 +219,8 @@ function ClientCard({ file, imageUrl, width, height, name, zoom = "h-[400%]", on
   const cardSrc = imageUrl
     ? resolveSiteMedia(imageUrl, "clients")
     : file
-      ? resolveSiteMedia(file, "clients-thumb")
+      ? resolveSiteMedia(file, "clients")
       : "";
-  const cardSrcSet =
-    !imageUrl && file
-      ? `${resolveSiteMedia(file, "clients-thumb")} 360w, ${resolveSiteMedia(file, "clients")} 900w`
-      : undefined;
   const maskStyle = { maskImage: `url("${consts.media("figma/client-card-mask.svg")}")` };
   return (
     <button
@@ -264,8 +260,6 @@ function ClientCard({ file, imageUrl, width, height, name, zoom = "h-[400%]", on
                 hasCustomX ? "" : "left-1/2 -translate-x-1/2"
               } ${zoom}`}
               src={cardSrc}
-              srcSet={cardSrcSet}
-              sizes={cardSrcSet ? "(max-width: 639px) 136px, 240px" : undefined}
             />
           </div>
         </div>

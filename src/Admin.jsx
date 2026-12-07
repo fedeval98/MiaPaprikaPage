@@ -263,7 +263,7 @@ function StringListEditor({ label, items = [], onChange, addLabel = "Agregar lí
       </div>
       <div className="flex flex-col gap-2">
         {list.map((entry, idx) => (
-          <div key={`${idx}-${list.length}`} className="flex items-center gap-1.5">
+          <div key={idx} className="flex items-center gap-1.5">
             <input
               type="text"
               aria-label={`${label} elemento ${idx + 1}`}
@@ -520,7 +520,7 @@ function HomeEditor({ data, onChange, apiBase, token }) {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {statusItems.map((item, idx) => (
             <div
-              key={`${item.label}-${idx}`}
+              key={`status-${idx}`}
               className="rounded-lg border border-[#5c1a23]/20 bg-[#f9f4f5] p-3 flex flex-col gap-2"
             >
               <TextField
@@ -602,7 +602,7 @@ function HomeEditor({ data, onChange, apiBase, token }) {
           <TextField label="Título de la sección" value={reviews.title} onChange={(v) => setReviews("title", v)} />
         </div>
         {reviewItems.map((rev, idx) => (
-          <div key={`${rev.name || "rev"}-${idx}`} className="rounded-lg border border-[#5c1a23]/20 bg-[#f9f4f5] p-4 flex flex-col gap-3">
+          <div key={`review-${idx}`} className="rounded-lg border border-[#5c1a23]/20 bg-[#f9f4f5] p-4 flex flex-col gap-3">
             <RepeaterHeader
               title={rev.name || `Reseña #${idx + 1}`}
               index={idx}
@@ -703,7 +703,7 @@ function AddonsEditor({ addons = [], onChange }) {
         </button>
       </div>
       {addons.map((addon, idx) => (
-        <div key={`${addon.id}-${idx}`} className="grid grid-cols-1 md:grid-cols-[1.4fr_0.7fr_1fr_auto] gap-2 items-end bg-white p-2.5 rounded border border-[#5c1a23]/15">
+        <div key={`addon-${idx}`} className="grid grid-cols-1 md:grid-cols-[1.4fr_0.7fr_1fr_auto] gap-2 items-end bg-white p-2.5 rounded border border-[#5c1a23]/15">
           <TextField
             label="Nombre del extra"
             value={addon.label}
@@ -792,7 +792,7 @@ function CommissionsEditor({ data, onChange, apiBase, token }) {
         />
 
         {(models.content || []).map((pkg, idx) => (
-          <div key={`${pkg.title}-${idx}`} className="rounded-xl border border-[#5c1a23]/20 bg-[#f9f4f5] p-4 flex flex-col gap-4">
+          <div key={`model-pkg-${idx}`} className="rounded-xl border border-[#5c1a23]/20 bg-[#f9f4f5] p-4 flex flex-col gap-4">
             <h3 className="font-cormorant font-bold text-[23px] text-[#20090c] m-0">
               Pestaña {idx + 1}: {pkg.title}
             </h3>
@@ -1014,7 +1014,7 @@ function PortfolioEditor({ data, onChange, apiBase, token }) {
           <TextField label="Título de la sección" value={gallerySection.title} onChange={(v) => setGallery("title", v)} />
         </div>
         {slides.map((slide, idx) => (
-          <div key={`${slide.label || "slide"}-${idx}`} className="rounded-lg border border-[#5c1a23]/20 bg-[#f9f4f5] p-4 flex flex-col gap-3">
+          <div key={`slide-${idx}`} className="rounded-lg border border-[#5c1a23]/20 bg-[#f9f4f5] p-4 flex flex-col gap-3">
             <RepeaterHeader
               title={slide.label || `Elemento #${idx + 1}`}
               index={idx}
@@ -1164,7 +1164,7 @@ function PortfolioEditor({ data, onChange, apiBase, token }) {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {filteredClients.map(({ client, idx }) => (
-            <div key={`${client.file || client.name}-${idx}`} className="rounded-lg border border-[#5c1a23]/20 bg-[#f9f4f5] p-3.5 flex flex-col gap-3">
+            <div key={`client-${idx}`} className="rounded-lg border border-[#5c1a23]/20 bg-[#f9f4f5] p-3.5 flex flex-col gap-3">
               <RepeaterHeader
                 title={`${client.name || "Cliente"} (${client.year || ""})`}
                 index={idx}
@@ -1271,7 +1271,7 @@ function TermsEditor({ data, onChange }) {
 
       <SectionCard title="Bloques de reglas y condiciones">
         {sections.map((sec, idx) => (
-          <div key={sec.id || idx} className="rounded-lg border border-[#5c1a23]/20 bg-[#f9f4f5] p-4 flex flex-col gap-3">
+          <div key={`term-sec-${idx}`} className="rounded-lg border border-[#5c1a23]/20 bg-[#f9f4f5] p-4 flex flex-col gap-3">
             <RepeaterHeader
               title={sec.title || `Bloque #${idx + 1}`}
               index={idx}
@@ -1362,7 +1362,7 @@ function SiteEditor({ data, onChange }) {
 
       <SectionCard title="Redes sociales y enlaces" description="Se muestran en la portada principal y en el pie de todas las páginas.">
         {socials.map((soc, idx) => (
-          <div key={`${soc.name}-${idx}`} className="rounded-lg border border-[#5c1a23]/20 bg-[#f9f4f5] p-3.5 flex flex-col gap-3">
+          <div key={`social-${idx}`} className="rounded-lg border border-[#5c1a23]/20 bg-[#f9f4f5] p-3.5 flex flex-col gap-3">
             <RepeaterHeader
               title={soc.name || `Red #${idx + 1}`}
               index={idx}

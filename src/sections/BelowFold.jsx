@@ -644,7 +644,7 @@ export function MyWork({ id = "work" }) {
                         className="max-w-full max-h-full w-auto h-auto object-contain rounded-md"
                         src={resolveWorkArt(file)}
                         srcSet={resolveWorkSrcSet(file)}
-                        sizes="180px"
+                        sizes="(max-width: 639px) 92vw, 480px"
                       />
                     </button>
                   ))}
@@ -701,7 +701,7 @@ export function MyWork({ id = "work" }) {
                     className={`size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] ${imgPos}`}
                     src={resolveWorkArt(file)}
                     srcSet={resolveWorkSrcSet(file)}
-                    sizes="(max-width: 1023px) 48vw, 38vw"
+                    sizes="(max-width: 1023px) 52vw, 768px"
                   />
                 </button>
               </div>
