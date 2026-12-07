@@ -74,6 +74,121 @@ export function formatTodayDate(sep = "-") {
   return `${dd}${sep}${mm}${sep}${yyyy}`;
 }
 
+export function formatLocalDateTime(value) {
+  if (!value) return "";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return String(value);
+  return new Intl.DateTimeFormat("es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).format(parsed);
+}
+
+const WEBP_PRESETS = {
+  clients: { maxWidth: 900, maxHeight: 3600, quality: 0.85 },
+  "clients-hd": { maxWidth: 1800, maxHeight: 7200, quality: 0.9 },
+  mywork: { maxWidth: 1200, maxHeight: 2400, quality: 0.86 },
+  videos: { maxWidth: 1280, maxHeight: 1280, quality: 0.85 },
+  hero: { maxWidth: 1920, maxHeight: 1920, quality: 0.85 },
+  figma: { maxWidth: 1600, maxHeight: 2400, quality: 0.88 },
+  uploads: { maxWidth: 1600, maxHeight: 2400, quality: 0.88 },
+};
+
+export function resolveWebpPreset(folder = "uploads", filePrefix = "") {
+  const prefix = String(filePrefix || "").toLowerCase();
+  if (prefix.includes("hero") || prefix.includes("portada")) return WEBP_PRESETS.hero;
+  return WEBP_PRESETS[folder] || WEBP_PRESETS.uploads;
+}
+
+/**
+ * Converts raster image uploads into standardized WebP matching the site's R2 asset parameters
+ * (preserving transparency, aspect ratio, high-quality downscaling, and .webp extension).
+ * Videos, SVGs, and GIFs are returned untouched.
+ */
+export async function convertImageToSiteWebp(file, targetFilename, { folder = "uploads", filePrefix = "" } = {}) {
+  if (!file || typeof document === "undefined") {
+    return { file, filename: targetFilename, converted: false, width: null, height: null };
+  }
+  const type = String(file.type || "").toLowerCase();
+  const isConvertibleRaster =
+    type.startsWith("image/") && type !== "image/svg+xml" && type !== "image/gif";
+  if (!isConvertibleRaster) {
+    return { file, filename: targetFilename, converted: false, width: null, height: null };
+  }
+
+  const preset = resolveWebpPreset(folder, filePrefix);
+  let bitmap = null;
+  let imgEl = null;
+  let srcW = 0;
+  let srcH = 0;
+
+  try {
+    if (typeof createImageBitmap === "function") {
+      bitmap = await createImageBitmap(file);
+      srcW = bitmap.width;
+      srcH = bitmap.height;
+    } else {
+      const objectUrl = URL.createObjectURL(file);
+      try {
+        imgEl = await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error("No se pudo decodificar la imagen."));
+          img.src = objectUrl;
+        });
+        srcW = imgEl.naturalWidth || imgEl.width;
+        srcH = imgEl.naturalHeight || imgEl.height;
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    }
+
+    if (!srcW || !srcH) {
+      return { file, filename: targetFilename, converted: false, width: null, height: null };
+    }
+
+    const scale = Math.min(1, preset.maxWidth / srcW, preset.maxHeight / srcH);
+    const outW = Math.max(1, Math.round(srcW * scale));
+    const outH = Math.max(1, Math.round(srcH * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      return { file, filename: targetFilename, converted: false, width: srcW, height: srcH };
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.clearRect(0, 0, outW, outH);
+    ctx.drawImage(bitmap || imgEl, 0, 0, outW, outH);
+
+    const webpBlob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", preset.quality));
+    if (!webpBlob) {
+      return { file, filename: targetFilename, converted: false, width: srcW, height: srcH };
+    }
+
+    const webpName = String(targetFilename || "asset.webp").replace(/\.[^.]+$/u, "") + ".webp";
+    const webpFile = new File([webpBlob], webpName, { type: "image/webp", lastModified: Date.now() });
+    return {
+      file: webpFile,
+      filename: webpName,
+      converted: true,
+      width: outW,
+      height: outH,
+      originalBytes: file.size,
+      webpBytes: webpFile.size,
+    };
+  } finally {
+    if (bitmap && typeof bitmap.close === "function") bitmap.close();
+  }
+}
+
 export function buildWithAutoDates(sourceDraft, targetSectionIds = []) {
   const touched = new Set(Array.isArray(targetSectionIds) ? targetSectionIds : [targetSectionIds]);
   const nextDraft = structuredClone(sourceDraft);

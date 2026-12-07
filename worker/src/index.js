@@ -402,9 +402,17 @@ function sanitizeFilename(rawName) {
   return `${cleanBase}${ext}`;
 }
 
+function formatArgentinaIso(date = new Date()) {
+  const shifted = new Date(date.getTime() - 3 * 60 * 60 * 1000);
+  const pad = (n, len = 2) => String(n).padStart(len, "0");
+  return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())}T${pad(shifted.getUTCHours())}:${pad(shifted.getUTCMinutes())}:${pad(shifted.getUTCSeconds())}.${pad(shifted.getUTCMilliseconds(), 3)}-03:00`;
+}
+
 async function saveSectionWithHistory(env, key, dataObj) {
-  const now = new Date().toISOString();
+  const now = formatArgentinaIso();
   const jsonText = JSON.stringify(dataObj);
+  const prevRow = await env.DB.prepare("SELECT data FROM sections WHERE key = ?1").bind(key).first();
+  const backupJson = prevRow?.data ?? jsonText;
   await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO sections (key, data, updated_at) VALUES (?1, ?2, ?3)
@@ -412,7 +420,7 @@ async function saveSectionWithHistory(env, key, dataObj) {
     ).bind(key, jsonText, now),
     env.DB.prepare(
       `INSERT INTO section_history (section_key, data, created_at) VALUES (?1, ?2, ?3)`
-    ).bind(key, jsonText, now),
+    ).bind(key, backupJson, now),
     env.DB.prepare(
       `DELETE FROM section_history
        WHERE section_key = ?1

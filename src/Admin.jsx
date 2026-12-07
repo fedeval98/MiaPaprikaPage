@@ -22,6 +22,8 @@ import {
   TOKEN_STORAGE_KEY,
   apiFetch,
   clearStoredDraftState,
+  convertImageToSiteWebp,
+  formatLocalDateTime,
   formatTodayDate,
   getStoredItem,
   loadStoredDraftState,
@@ -68,66 +70,82 @@ function buildDescriptiveFilename(prefix, originalName) {
   return `${combined.slice(0, 120)}${ext}`;
 }
 
-async function uploadMediaToR2(apiBase, token, file, folder, onProgress, filePrefix = "") {
-  const targetFilename = buildDescriptiveFilename(filePrefix, file.name);
-  if (file.size <= SINGLE_UPLOAD_THRESHOLD) {
+async function uploadMediaToR2(apiBase, token, file, folder, onProgress, filePrefix = "", onStatus) {
+  const descriptiveName = buildDescriptiveFilename(filePrefix, file.name);
+  onStatus?.("Convirtiendo a WebP optimizado...");
+  const prepared = await convertImageToSiteWebp(file, descriptiveName, { folder: folder || "uploads", filePrefix });
+  const uploadFile = prepared.file;
+  const targetFilename = prepared.filename || descriptiveName;
+  onStatus?.("");
+
+  let uploaded;
+  if (uploadFile.size <= SINGLE_UPLOAD_THRESHOLD) {
     const formData = new FormData();
-    formData.append("file", file);
+    formData.append("file", uploadFile);
     formData.append("filename", targetFilename);
     formData.append("folder", folder || "uploads");
-    return apiFetch(apiBase, "/api/admin/upload", {
+    uploaded = await apiFetch(apiBase, "/api/admin/upload", {
       method: "POST",
       token,
       body: formData,
     });
-  }
-
-  const start = await apiFetch(apiBase, "/api/admin/upload/multipart/start", {
-    method: "POST",
-    token,
-    body: {
-      filename: targetFilename,
-      folder: folder || "uploads",
-      contentType: file.type,
-      size: file.size,
-    },
-  });
-
-  const parts = [];
-  const totalParts = Math.ceil(file.size / MULTIPART_CHUNK_SIZE);
-  try {
-    for (let index = 0; index < totalParts; index += 1) {
-      const partNumber = index + 1;
-      const offset = index * MULTIPART_CHUNK_SIZE;
-      const chunk = file.slice(offset, Math.min(file.size, offset + MULTIPART_CHUNK_SIZE));
-      const query = new URLSearchParams({
-        key: start.key,
-        uploadId: start.uploadId,
-        partNumber: String(partNumber),
-      });
-      const uploadedPart = await apiFetch(apiBase, `/api/admin/upload/multipart/part?${query.toString()}`, {
-        method: "PUT",
-        token,
-        raw: true,
-        body: chunk,
-      });
-      parts.push({ partNumber: uploadedPart.partNumber, etag: uploadedPart.etag });
-      onProgress?.(Math.round((partNumber / totalParts) * 100));
-    }
-
-    return await apiFetch(apiBase, "/api/admin/upload/multipart/complete", {
+  } else {
+    const start = await apiFetch(apiBase, "/api/admin/upload/multipart/start", {
       method: "POST",
       token,
-      body: { key: start.key, uploadId: start.uploadId, parts },
+      body: {
+        filename: targetFilename,
+        folder: folder || "uploads",
+        contentType: uploadFile.type,
+        size: uploadFile.size,
+      },
     });
-  } catch (err) {
-    await apiFetch(apiBase, "/api/admin/upload/multipart/abort", {
-      method: "POST",
-      token,
-      body: { key: start.key, uploadId: start.uploadId },
-    }).catch(() => {});
-    throw err;
+
+    const parts = [];
+    const totalParts = Math.ceil(uploadFile.size / MULTIPART_CHUNK_SIZE);
+    try {
+      for (let index = 0; index < totalParts; index += 1) {
+        const partNumber = index + 1;
+        const offset = index * MULTIPART_CHUNK_SIZE;
+        const chunk = uploadFile.slice(offset, Math.min(uploadFile.size, offset + MULTIPART_CHUNK_SIZE));
+        const query = new URLSearchParams({
+          key: start.key,
+          uploadId: start.uploadId,
+          partNumber: String(partNumber),
+        });
+        const uploadedPart = await apiFetch(apiBase, `/api/admin/upload/multipart/part?${query.toString()}`, {
+          method: "PUT",
+          token,
+          raw: true,
+          body: chunk,
+        });
+        parts.push({ partNumber: uploadedPart.partNumber, etag: uploadedPart.etag });
+        onProgress?.(Math.round((partNumber / totalParts) * 100));
+      }
+
+      uploaded = await apiFetch(apiBase, "/api/admin/upload/multipart/complete", {
+        method: "POST",
+        token,
+        body: { key: start.key, uploadId: start.uploadId, parts },
+      });
+    } catch (err) {
+      await apiFetch(apiBase, "/api/admin/upload/multipart/abort", {
+        method: "POST",
+        token,
+        body: { key: start.key, uploadId: start.uploadId },
+      }).catch(() => {});
+      throw err;
+    }
   }
+
+  return {
+    ...uploaded,
+    converted: prepared.converted,
+    width: prepared.width,
+    height: prepared.height,
+    originalBytes: prepared.originalBytes,
+    webpBytes: prepared.webpBytes,
+  };
 }
 
 function FieldWrap({ id, label, hint, children }) {
@@ -295,6 +313,7 @@ function MediaField({
   label,
   value,
   onChange,
+  onUploadMeta,
   folder,
   legacyFolder,
   filePrefix = "",
@@ -308,6 +327,8 @@ function MediaField({
   const fileId = useId();
   const [uploading, setUploading] = useState(false);
   const [uploadPct, setUploadPct] = useState(0);
+  const [uploadStage, setUploadStage] = useState("");
+  const [uploadSummary, setUploadSummary] = useState("");
   const [uploadError, setUploadError] = useState("");
   const previewSrc = value ? resolveSiteMedia(value, legacyFolder) : "";
 
@@ -321,15 +342,27 @@ function MediaField({
     }
     setUploading(true);
     setUploadPct(0);
+    setUploadStage("");
+    setUploadSummary("");
     setUploadError("");
     try {
-      const uploaded = await uploadMediaToR2(apiBase, token, file, folder, setUploadPct, filePrefix || label);
-      onChange(uploaded.url || uploaded.key);
+      const uploaded = await uploadMediaToR2(apiBase, token, file, folder, setUploadPct, filePrefix || label, setUploadStage);
+      if (onUploadMeta) {
+        onUploadMeta(uploaded);
+      } else {
+        onChange(uploaded.url || uploaded.key);
+      }
+      if (uploaded.converted && uploaded.width && uploaded.height) {
+        const kb = Math.max(1, Math.round((uploaded.webpBytes || 0) / 1024));
+        const origKb = Math.max(1, Math.round((uploaded.originalBytes || 0) / 1024));
+        setUploadSummary(`Convertido automáticamente a WebP (${uploaded.width}×${uploaded.height} px · ${kb} KB, antes ${origKb} KB)`);
+      }
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : "No se pudo subir el archivo.");
     } finally {
       setUploading(false);
       setUploadPct(0);
+      setUploadStage("");
     }
   };
 
@@ -361,10 +394,15 @@ function MediaField({
           className={`${BTN_SECONDARY} shrink-0 ${uploading ? "opacity-55 pointer-events-none" : ""}`}
         >
           <UploadSimple size={16} />
-          <span>{uploading ? (uploadPct > 0 ? `Subiendo ${uploadPct}%...` : "Subiendo...") : "Subir archivo"}</span>
+          <span>{uploading ? (uploadStage || (uploadPct > 0 ? `Subiendo ${uploadPct}%...` : "Subiendo...")) : "Subir archivo"}</span>
           <input id={fileId} type="file" accept={accept} onChange={handleFile} className="sr-only" />
         </label>
       </div>
+      {uploadSummary && (
+        <p className="font-raleway text-[11.5px] text-[#1f6b3a] m-0">
+          {uploadSummary}
+        </p>
+      )}
       {hint && <p className="font-raleway text-[11.5px] text-[#5c484b] m-0">{hint}</p>}
       {uploadError && (
         <p role="alert" className="font-raleway text-[12px] text-[#8f1d27] m-0">
@@ -1029,6 +1067,17 @@ function PortfolioEditor({ data, onChange, apiBase, token }) {
                 next[idx] = { ...slide, src: v };
                 setGallery("slides", next);
               }}
+              onUploadMeta={(meta) => {
+                const next = [...slides];
+                next[idx] = {
+                  ...slide,
+                  src: meta.url || meta.key,
+                  ...(meta.width && meta.height && slide.type !== "video"
+                    ? { width: meta.width, height: meta.height }
+                    : {}),
+                };
+                setGallery("slides", next);
+              }}
               folder={slide.type === "video" ? "videos" : "figma"}
               filePrefix={slide.label || `portfolio-item-${idx + 1}`}
               kind={slide.type === "video" ? "video" : "image"}
@@ -1161,6 +1210,15 @@ function PortfolioEditor({ data, onChange, apiBase, token }) {
                 onChange={(v) => {
                   const next = [...clients];
                   next[idx] = { ...client, imageUrl: v };
+                  setClientsCfg("clients", next);
+                }}
+                onUploadMeta={(meta) => {
+                  const next = [...clients];
+                  next[idx] = {
+                    ...client,
+                    imageUrl: meta.url || meta.key,
+                    ...(meta.width && meta.height ? { width: meta.width, height: meta.height } : {}),
+                  };
                   setClientsCfg("clients", next);
                 }}
                 folder="clients"
@@ -1544,9 +1602,13 @@ export default function Admin() {
         saveStoredDraftState({ draft: res.nextDraft, dirtyTabs: { ...dirtyTabs, [sectionId]: false }, activeTab });
         setBanner({
           type: "success",
-          text: `Cambios guardados en "${activeLabel}" (${res.autoHeroDate} · ${res.updatedAt || "ahora"}).`,
+          text: `Backup guardado en el historial y cambios publicados en "${activeLabel}" (${res.autoHeroDate} · ${res.updatedAt ? formatLocalDateTime(res.updatedAt) : "ahora"}).`,
         });
         await refreshContent();
+        if (historyOpen) {
+          const histRes = await apiFetch(apiBase, `/api/admin/history/${sectionId}`, { token }).catch(() => null);
+          if (histRes) setHistoryItems(histRes.items || histRes.history || []);
+        }
       } else {
         applyLocalSections(draft);
         setDirtyTabs((prev) => ({ ...prev, [sectionId]: false }));
@@ -1625,7 +1687,7 @@ export default function Admin() {
               </h1>
               <p className="font-raleway text-[11.5px] text-[#efe8e9]/80 m-0 mt-0.5 truncate">
                 {isCloudMode
-                  ? `Conectado en vivo (${source === "api" || source === "cms" ? "datos en la nube" : "base inicial"}${updatedAt ? ` · ${updatedAt}` : ""})`
+                  ? `Conectado en vivo (${source === "api" || source === "cms" || source === "d1" ? "datos en la nube" : "base inicial"}${updatedAt ? ` · ${formatLocalDateTime(updatedAt)}` : ""})`
                   : "Modo vista previa local (sin servidor configurado)"}
               </p>
             </div>
@@ -1831,13 +1893,18 @@ export default function Admin() {
 
             {historyOpen && (
               <section className="rounded-xl border border-[#5c1a23]/20 bg-white p-4 flex flex-col gap-3">
-                <h2 className="font-cormorant font-bold text-[22px] m-0">
-                  Historial guardado — {activeTabLabel}
-                </h2>
+                <div>
+                  <h2 className="font-cormorant font-bold text-[22px] m-0">
+                    Copias backup guardadas — {activeTabLabel}
+                  </h2>
+                  <p className="font-raleway text-[12px] text-[#5c484b] mt-0.5 mb-0">
+                    Antes de aplicar cualquier cambio, se guarda automáticamente una copia backup del estado anterior para poder revertir.
+                  </p>
+                </div>
                 {historyLoading ? (
-                  <p className="font-raleway text-[13px] text-[#5c484b] m-0">Cargando versiones anteriores...</p>
+                  <p className="font-raleway text-[13px] text-[#5c484b] m-0">Cargando copias backup...</p>
                 ) : historyItems.length === 0 ? (
-                  <p className="font-raleway text-[13px] text-[#5c484b] m-0">Todavía no hay versiones guardadas para esta sección.</p>
+                  <p className="font-raleway text-[13px] text-[#5c484b] m-0">Todavía no hay copias backup para esta sección.</p>
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     {historyItems.map((entry) => (
@@ -1847,7 +1914,7 @@ export default function Admin() {
                         onClick={() => handleRestoreSnapshot(entry)}
                         className={BTN_SECONDARY}
                       >
-                        Restaurar versión #{entry.id} · {entry.createdAt || entry.savedAt}
+                        Restaurar backup #{entry.id} · {formatLocalDateTime(entry.createdAt || entry.savedAt)}
                       </button>
                     ))}
                   </div>

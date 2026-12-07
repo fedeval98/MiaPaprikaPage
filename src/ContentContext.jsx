@@ -48,6 +48,7 @@ const SiteContentContext = createContext({
   liveSections: DEFAULT_BASE_SECTIONS,
   previewActive: false,
   source: "default",
+  updatedAt: null,
   loading: false,
   refreshContent: async () => {},
   applyLocalSections: () => {},
@@ -58,6 +59,7 @@ export function SiteContentProvider({ children }) {
   const [liveSections, setLiveSections] = useState(DEFAULT_BASE_SECTIONS);
   const [previewOverride, setPreviewOverride] = useState(null);
   const [source, setSource] = useState("default");
+  const [updatedAt, setUpdatedAt] = useState(null);
   const [loading, setLoading] = useState(() => Boolean(consts.cmsApiUrl()));
 
   const applyLocalSections = useCallback((nextSections) => {
@@ -80,6 +82,7 @@ export function SiteContentProvider({ children }) {
       if (data && data.sections && typeof data.sections === "object") {
         setLiveSections((prev) => mergeBaseWithServer(data.sections, prev));
         setSource(data.source || "d1");
+        if (data.updatedAt) setUpdatedAt(data.updatedAt);
       }
     } catch (err) {
       console.warn("CMS fallback to bundled defaults:", err);
@@ -107,12 +110,13 @@ export function SiteContentProvider({ children }) {
       liveSections,
       previewActive: Boolean(previewOverride),
       source,
+      updatedAt,
       loading,
       refreshContent,
       applyLocalSections,
       setPreviewSections,
     }),
-    [activeSections, liveSections, previewOverride, source, loading, refreshContent, applyLocalSections, setPreviewSections]
+    [activeSections, liveSections, previewOverride, source, updatedAt, loading, refreshContent, applyLocalSections, setPreviewSections]
   );
 
   return <SiteContentContext.Provider value={value}>{children}</SiteContentContext.Provider>;
