@@ -4,7 +4,7 @@
 
 ### Backend CMS en Cloudflare + Panel `/admin` en vivo (`worker/`, `src/ContentContext.jsx`, `src/Admin.jsx`, páginas públicas)
 - **API CMS Serverless en Cloudflare Workers + D1 + R2 (`worker/`)**:
-  - Agregados `worker/cloudflare.config.ts`, `worker/schema.sql`, `worker/src/index.js` y `worker/README.md` con base **D1 (`miapaprika-cms`)** para almacenar las 5 secciones (`site`, `home`, `commissions`, `portfolio`, `terms`) más historial automático de hasta 20 snapshots por sección (`section_history`), y bucket **R2 (`miapaprika`)** para subida directa de imágenes/videos (`POST /api/admin/upload`).
+  - Agregados `worker/cloudflare.config.ts`, `worker/schema.sql`, `worker/src/index.js` y `worker/README.md` con base **D1 (`miapaprika-cms`)** para almacenar las 5 secciones (`site`, `home`, `commissions`, `portfolio`, `terms`) más historial automático de hasta 20 snapshots por sección (`section_history`), y bucket **R2 (`miapaprika`)** con subida directa hasta 50 MB y **subida multiparte en chunks de 10 MiB hasta 1 GB** (`/api/admin/upload/multipart/*`) para videos pesados.
   - Autenticación de administrador (`POST /api/auth/login` + `GET /api/auth/verify`) mediante comparación segura SHA-256/`timingSafeEqual` contra `ADMIN_PASSWORD` y JWT HMAC-SHA256 con CORS configurable para **Vercel** (`ALLOWED_ORIGINS` + previews `*.vercel.app`).
 - **Contexto global con fallback instantáneo (`src/ContentContext.jsx`, `src/Consts.js`, `.env.example`)**:
   - Creado `SiteContentProvider` + `useSiteContent()` que consume `${VITE_CMS_API_URL}/api/content` al cargar el sitio en Vercel haciendo deep-merge sobre `consts.defaultCmsSections()` para cero pantalla en blanco ni regresiones si la API no está configurada o tarda en responder.

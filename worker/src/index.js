@@ -5,11 +5,15 @@ const ALLOWED_MIME_TYPES = new Set([
   "image/png",
   "image/jpeg",
   "image/gif",
+  "image/avif",
   "image/svg+xml",
   "video/mp4",
   "video/webm",
+  "video/quicktime",
 ]);
-const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+const MAX_MULTIPART_BYTES = 1024 * 1024 * 1024; // 1 GB
+const MAX_PART_BYTES = 50 * 1024 * 1024;
 const TOKEN_TTL_SECONDS = 60 * 60 * 24 * 7;
 
 const encoder = new TextEncoder();
@@ -325,7 +329,12 @@ export default {
           return jsonResponse(request, env, { error: "Missing file field" }, 400);
         }
         if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) {
-          return jsonResponse(request, env, { error: "File size must be between 1 byte and 25 MB" }, 400);
+          return jsonResponse(
+            request,
+            env,
+            { error: "Single-request upload must be under 50 MB (use multipart endpoints for larger videos)" },
+            400
+          );
         }
         if (!ALLOWED_MIME_TYPES.has(file.type)) {
           return jsonResponse(request, env, { error: `Unsupported file type: ${file.type || "unknown"}` }, 400);
@@ -347,6 +356,103 @@ export default {
           key,
           url: baseUrl ? `${baseUrl}/${key}` : key,
         });
+      }
+
+      if (pathname === "/api/admin/upload/multipart/start" && request.method === "POST") {
+        const auth = await requireAdmin(request, env);
+        if (auth.error) return auth.error;
+        if (!env.MEDIA) {
+          return jsonResponse(request, env, { error: "MEDIA R2 binding is not configured" }, 503);
+        }
+        const body = await request.json().catch(() => null);
+        const filename = typeof body?.filename === "string" ? body.filename : "";
+        const contentType = typeof body?.contentType === "string" ? body.contentType : "";
+        const size = Number(body?.size || 0);
+        const rawFolder = String(body?.folder || "uploads").trim();
+        const folder = VALID_FOLDERS.has(rawFolder) ? rawFolder : "uploads";
+        if (!filename || size <= 0 || size > MAX_MULTIPART_BYTES) {
+          return jsonResponse(request, env, { error: "File size must be between 1 byte and 1 GB" }, 400);
+        }
+        if (!ALLOWED_MIME_TYPES.has(contentType)) {
+          return jsonResponse(request, env, { error: `Unsupported file type: ${contentType || "unknown"}` }, 400);
+        }
+        const cleanName = sanitizeFilename(filename);
+        const key = `${folder}/${cleanName}`;
+        const multipart = await env.MEDIA.createMultipartUpload(key, {
+          httpMetadata: {
+            contentType,
+            cacheControl: "public, max-age=31536000, immutable",
+          },
+        });
+        return jsonResponse(request, env, {
+          ok: true,
+          key: multipart.key,
+          uploadId: multipart.uploadId,
+        });
+      }
+
+      if (pathname === "/api/admin/upload/multipart/part" && request.method === "PUT") {
+        const auth = await requireAdmin(request, env);
+        if (auth.error) return auth.error;
+        if (!env.MEDIA) {
+          return jsonResponse(request, env, { error: "MEDIA R2 binding is not configured" }, 503);
+        }
+        const key = url.searchParams.get("key") || "";
+        const uploadId = url.searchParams.get("uploadId") || "";
+        const partNumber = Number(url.searchParams.get("partNumber") || 0);
+        if (!key || key.includes("..") || !uploadId || !Number.isInteger(partNumber) || partNumber < 1 || partNumber > 10000) {
+          return jsonResponse(request, env, { error: "Invalid multipart upload parameters" }, 400);
+        }
+        const chunk = await request.arrayBuffer();
+        if (chunk.byteLength <= 0 || chunk.byteLength > MAX_PART_BYTES) {
+          return jsonResponse(request, env, { error: "Invalid chunk byte size" }, 400);
+        }
+        const multipart = env.MEDIA.resumeMultipartUpload(key, uploadId);
+        const uploadedPart = await multipart.uploadPart(partNumber, chunk);
+        return jsonResponse(request, env, {
+          ok: true,
+          partNumber: uploadedPart.partNumber,
+          etag: uploadedPart.etag,
+        });
+      }
+
+      if (pathname === "/api/admin/upload/multipart/complete" && request.method === "POST") {
+        const auth = await requireAdmin(request, env);
+        if (auth.error) return auth.error;
+        if (!env.MEDIA) {
+          return jsonResponse(request, env, { error: "MEDIA R2 binding is not configured" }, 503);
+        }
+        const body = await request.json().catch(() => null);
+        const key = typeof body?.key === "string" ? body.key : "";
+        const uploadId = typeof body?.uploadId === "string" ? body.uploadId : "";
+        const parts = Array.isArray(body?.parts) ? body.parts : null;
+        if (!key || key.includes("..") || !uploadId || !parts || parts.length === 0) {
+          return jsonResponse(request, env, { error: "Missing multipart completion payload" }, 400);
+        }
+        const multipart = env.MEDIA.resumeMultipartUpload(key, uploadId);
+        await multipart.complete(parts);
+        const baseUrl = String(env.MEDIA_PUBLIC_URL || "").replace(/\/+$/u, "");
+        return jsonResponse(request, env, {
+          ok: true,
+          key,
+          url: baseUrl ? `${baseUrl}/${key}` : key,
+        });
+      }
+
+      if (pathname === "/api/admin/upload/multipart/abort" && request.method === "POST") {
+        const auth = await requireAdmin(request, env);
+        if (auth.error) return auth.error;
+        if (!env.MEDIA) {
+          return jsonResponse(request, env, { error: "MEDIA R2 binding is not configured" }, 503);
+        }
+        const body = await request.json().catch(() => null);
+        const key = typeof body?.key === "string" ? body.key : "";
+        const uploadId = typeof body?.uploadId === "string" ? body.uploadId : "";
+        if (!key || key.includes("..") || !uploadId) {
+          return jsonResponse(request, env, { error: "Missing multipart abort payload" }, 400);
+        }
+        await env.MEDIA.resumeMultipartUpload(key, uploadId).abort().catch(() => {});
+        return jsonResponse(request, env, { ok: true });
       }
 
       if (pathname === "/api/admin/media" && request.method === "DELETE") {
