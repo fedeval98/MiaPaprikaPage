@@ -702,10 +702,15 @@ export default {
         });
 
         const baseUrl = String(env.MEDIA_PUBLIC_URL || "").replace(/\/+$/u, "");
+        const version = Date.now();
+        const mediaCache = typeof caches !== "undefined" && caches.default ? caches.default : null;
+        if (mediaCache && ctx?.waitUntil) {
+          ctx.waitUntil(mediaCache.delete(new Request(`${url.origin}/media/${key}`)).catch(() => {}));
+        }
         return jsonResponse(request, env, {
           ok: true,
           key,
-          url: baseUrl ? `${baseUrl}/${key}` : key,
+          url: baseUrl ? `${baseUrl}/${key}?v=${version}` : `${key}?v=${version}`,
         });
       }
 
@@ -783,10 +788,15 @@ export default {
         const multipart = env.MEDIA.resumeMultipartUpload(key, uploadId);
         await multipart.complete(parts);
         const baseUrl = String(env.MEDIA_PUBLIC_URL || "").replace(/\/+$/u, "");
+        const version = Date.now();
+        const mediaCache = typeof caches !== "undefined" && caches.default ? caches.default : null;
+        if (mediaCache && ctx?.waitUntil) {
+          ctx.waitUntil(mediaCache.delete(new Request(`${url.origin}/media/${key}`)).catch(() => {}));
+        }
         return jsonResponse(request, env, {
           ok: true,
           key,
-          url: baseUrl ? `${baseUrl}/${key}` : key,
+          url: baseUrl ? `${baseUrl}/${key}?v=${version}` : `${key}?v=${version}`,
         });
       }
 

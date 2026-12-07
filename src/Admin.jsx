@@ -50,10 +50,30 @@ const BTN_ICON =
 const SINGLE_UPLOAD_THRESHOLD = 20 * 1024 * 1024;
 const MULTIPART_CHUNK_SIZE = 10 * 1024 * 1024; // 10 MiB uniform chunks (>= R2 5 MiB minimum)
 
-async function uploadMediaToR2(apiBase, token, file, folder, onProgress) {
+function buildDescriptiveFilename(prefix, originalName) {
+  const raw = String(originalName || "upload").trim();
+  const dotIdx = raw.lastIndexOf(".");
+  const origBase = dotIdx > 0 ? raw.slice(0, dotIdx) : raw;
+  const ext = dotIdx > 0 ? raw.slice(dotIdx).toLowerCase().replace(/[^a-z0-9.]/gu, "") : "";
+  const slug = (s) =>
+    String(s || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/gu, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/gu, "-")
+      .replace(/^-+|-+$/gu, "");
+  const prefixSlug = slug(prefix);
+  const origSlug = slug(origBase) || "archivo";
+  const combined = prefixSlug && !origSlug.startsWith(prefixSlug) ? `${prefixSlug}-${origSlug}` : origSlug;
+  return `${combined.slice(0, 120)}${ext}`;
+}
+
+async function uploadMediaToR2(apiBase, token, file, folder, onProgress, filePrefix = "") {
+  const targetFilename = buildDescriptiveFilename(filePrefix, file.name);
   if (file.size <= SINGLE_UPLOAD_THRESHOLD) {
     const formData = new FormData();
     formData.append("file", file);
+    formData.append("filename", targetFilename);
     formData.append("folder", folder || "uploads");
     return apiFetch(apiBase, "/api/admin/upload", {
       method: "POST",
@@ -66,7 +86,7 @@ async function uploadMediaToR2(apiBase, token, file, folder, onProgress) {
     method: "POST",
     token,
     body: {
-      filename: file.name,
+      filename: targetFilename,
       folder: folder || "uploads",
       contentType: file.type,
       size: file.size,
@@ -277,6 +297,7 @@ function MediaField({
   onChange,
   folder,
   legacyFolder,
+  filePrefix = "",
   apiBase,
   token,
   accept = "image/*,video/mp4,video/webm,video/quicktime",
@@ -302,7 +323,7 @@ function MediaField({
     setUploadPct(0);
     setUploadError("");
     try {
-      const uploaded = await uploadMediaToR2(apiBase, token, file, folder, setUploadPct);
+      const uploaded = await uploadMediaToR2(apiBase, token, file, folder, setUploadPct, filePrefix || label);
       onChange(uploaded.url || uploaded.key);
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : "No se pudo subir el archivo.");
@@ -425,6 +446,7 @@ function HomeEditor({ data, onChange, apiBase, token }) {
             value={hero.bgImage}
             onChange={(v) => setHero("bgImage", v)}
             folder="figma"
+            filePrefix="home-hero-background"
             apiBase={apiBase}
             token={token}
           />
@@ -433,6 +455,7 @@ function HomeEditor({ data, onChange, apiBase, token }) {
             value={hero.videoUrl}
             onChange={(v) => setHero("videoUrl", v)}
             folder="videos"
+            filePrefix="home-showcase-video"
             apiBase={apiBase}
             token={token}
             kind="video"
@@ -444,6 +467,7 @@ function HomeEditor({ data, onChange, apiBase, token }) {
             value={hero.posterUrl}
             onChange={(v) => setHero("posterUrl", v)}
             folder="videos"
+            filePrefix="home-showcase-poster"
             apiBase={apiBase}
             token={token}
             hint="Imagen estática que se ve mientras carga el video o si el visitante prefiere sin animaciones."
@@ -589,6 +613,7 @@ function HomeEditor({ data, onChange, apiBase, token }) {
               }}
               folder="clients"
               legacyFolder="clients"
+              filePrefix={`review-${rev.name || idx + 1}`}
               apiBase={apiBase}
               token={token}
             />
@@ -723,6 +748,7 @@ function CommissionsEditor({ data, onChange, apiBase, token }) {
           value={modelsSection.showcaseImage}
           onChange={(v) => setModelsSection("showcaseImage", v)}
           folder="figma"
+          filePrefix="commissions-vtuber-showcase"
           apiBase={apiBase}
           token={token}
         />
@@ -888,6 +914,7 @@ function CommissionsEditor({ data, onChange, apiBase, token }) {
           value={illustrationsSection.sampleImage}
           onChange={(v) => setIllusSection("sampleImage", v)}
           folder="figma"
+          filePrefix="commissions-illustration-sample"
           apiBase={apiBase}
           token={token}
         />
@@ -1003,6 +1030,7 @@ function PortfolioEditor({ data, onChange, apiBase, token }) {
                 setGallery("slides", next);
               }}
               folder={slide.type === "video" ? "videos" : "figma"}
+              filePrefix={slide.label || `portfolio-item-${idx + 1}`}
               kind={slide.type === "video" ? "video" : "image"}
               apiBase={apiBase}
               token={token}
@@ -1017,6 +1045,7 @@ function PortfolioEditor({ data, onChange, apiBase, token }) {
                   setGallery("slides", next);
                 }}
                 folder="videos"
+                filePrefix={`${slide.label || `portfolio-item-${idx + 1}`}-poster`}
                 apiBase={apiBase}
                 token={token}
               />
@@ -1136,6 +1165,7 @@ function PortfolioEditor({ data, onChange, apiBase, token }) {
                 }}
                 folder="clients"
                 legacyFolder="clients"
+                filePrefix={`client-card-${client.name || idx + 1}`}
                 apiBase={apiBase}
                 token={token}
               />
@@ -1149,6 +1179,7 @@ function PortfolioEditor({ data, onChange, apiBase, token }) {
                 }}
                 folder="clients-hd"
                 legacyFolder="clients-hd"
+                filePrefix={`client-hd-${client.name || idx + 1}`}
                 apiBase={apiBase}
                 token={token}
               />
