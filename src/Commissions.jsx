@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { CaretDown, MagnifyingGlassPlus, Minus, Plus } from "@phosphor-icons/react";
 import { Navigation, GroupedTabs, ButtonPrimary, MyWork, ContactCTA, Footer, SectionDots, ImageLightbox } from "./shared.jsx";
-import { useSiteContent, resolveSiteMedia } from "./ContentContext.jsx";
+import { useResolvedSection, resolveSiteMedia } from "./ContentContext.jsx";
+import { DEFAULT_COMMISSIONS_SECTION } from "./defaults/commissionsDefaults.js";
 import { consts } from "./Consts.js";
 
 const formatUsd = (amount) => `$${amount.toLocaleString("en-US")} USD`;
@@ -414,8 +415,8 @@ function toggleSetValue(setter, id) {
 }
 
 function VtuberModels({ onSelectContact }) {
-  const { sections } = useSiteContent();
-  const modelsSection = sections.commissions.modelsSection;
+  const commSection = useResolvedSection("commissions", DEFAULT_COMMISSIONS_SECTION);
+  const modelsSection = commSection.modelsSection;
   const [tab, setTab] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const modelTabs = modelsSection.models;
@@ -433,7 +434,9 @@ function VtuberModels({ onSelectContact }) {
   const active = modelTabs.content[tab];
   const activeBodyType = tab === 0 ? artBodyType : tab === 1 ? rigBodyType : bundleBodyType;
   const isHalfbody = activeBodyType === "halfbody";
-  const showcaseArt = resolveSiteMedia(modelsSection.showcaseImage || "figma/comm-mia-full.webp");
+  const showcaseRaw = modelsSection.showcaseImage || "figma/comm-mia-full.webp";
+  const showcaseArt = resolveSiteMedia(showcaseRaw);
+  const showcaseSrcSet = consts.srcSet(showcaseRaw);
 
   const handleModelContact = () => {
     if (!onSelectContact) return;
@@ -556,8 +559,11 @@ function VtuberModels({ onSelectContact }) {
       id="vtuber-models"
       className="relative w-full overflow-hidden max-md:snap-start min-h-[calc(100dvh-60px)] md:min-h-[min(calc(100dvh-76px),920px)] flex items-start md:items-center"
     >
-      <img alt="" width={1920} height={848} fetchPriority="high" className="absolute inset-0 size-full object-cover" src={consts.media("figma/comm-hero-bg.webp")} />
-      <img alt="" width={1024} height={1024} className="absolute inset-0 size-full object-cover opacity-10 pointer-events-none" src={consts.media("figma/noise-texture.webp")} />
+      <img alt="" width={1920} height={848} fetchPriority="high" decoding="sync" className="absolute inset-0 size-full object-cover" src={consts.media("figma/comm-hero-bg.webp")} />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(92,26,35,0.08),transparent_65%)] pointer-events-none"
+      />
 
       <div className="relative z-10 w-full max-w-360 2xl:max-w-400 mx-auto px-4 sm:px-6 md:px-10 lg:px-14 2xl:px-18 pt-4 pb-6 md:py-4 lg:py-5 flex flex-col md:flex-row items-center justify-center gap-5 md:gap-8 lg:gap-12 2xl:gap-18">
         <div className="flex flex-col gap-2.5 md:gap-3 items-center text-center md:items-start md:text-left w-full md:w-[56%] lg:max-w-162 2xl:max-w-178">
@@ -635,9 +641,9 @@ function VtuberModels({ onSelectContact }) {
           <button
             type="button"
             onClick={() => setLightboxOpen(true)}
-            aria-label={`Inspect Mia Paprika Live2D model artwork in full view (${isHalfbody ? "Halfbody preview" : "Fullbody view"})`}
             className="group relative h-80 sm:h-92 md:h-[min(calc(100dvh-165px),540px)] w-full rounded-2xl overflow-hidden border border-[#5c1a23]/30 bg-radial from-[#4b121a] via-[#26090d] to-[#150406] shadow-[0_24px_56px_rgba(32,9,12,0.28)] cursor-zoom-in p-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#5c1a23]"
           >
+            <span className="sr-only">Inspect Mia Paprika Live2D model artwork in full view</span>
             <div
               className="absolute inset-0 transition-transform duration-500 ease-out motion-reduce:transition-none"
               style={{
@@ -649,8 +655,12 @@ function VtuberModels({ onSelectContact }) {
                 alt={isHalfbody ? "Mia Paprika Live2D model artwork (Halfbody preview)" : "Mia Paprika Live2D model artwork (Fullbody)"}
                 width={1400}
                 height={1428}
+                fetchPriority="high"
+                decoding="sync"
                 className="size-full object-contain object-center p-2.5 sm:p-4 transition-transform duration-300 group-hover:scale-[1.02]"
                 src={showcaseArt}
+                srcSet={showcaseSrcSet}
+                sizes="(max-width: 767px) 144px, 540px"
               />
             </div>
             <span
@@ -686,13 +696,15 @@ function VtuberModels({ onSelectContact }) {
 }
 
 function Illustrations({ onSelectContact }) {
-  const { sections } = useSiteContent();
-  const illusSection = sections.commissions.illustrationsSection;
+  const commSection = useResolvedSection("commissions", DEFAULT_COMMISSIONS_SECTION);
+  const illusSection = commSection.illustrationsSection;
   const [tab, setTab] = useState(0);
   const [extraChars, setExtraChars] = useState(0);
   const illusTabs = illusSection.illustrations;
   const active = illusTabs.content[tab];
-  const sampleImage = resolveSiteMedia(illusSection.sampleImage || "figma/comm-reward4.webp");
+  const sampleRaw = illusSection.sampleImage || "figma/comm-reward4.webp";
+  const sampleImage = resolveSiteMedia(sampleRaw);
+  const sampleSrcSet = consts.srcSet(sampleRaw);
   const maxEstimate = active.maxPrice + extraChars * active.extraCharPrice;
   const estimateStr = `${formatUsd(maxEstimate)}+`;
 
@@ -729,7 +741,7 @@ function Illustrations({ onSelectContact }) {
       id="illustrations"
       className="relative w-full overflow-hidden max-md:snap-start min-h-[calc(100dvh-60px)] md:min-h-[min(calc(100dvh-76px),880px)] flex items-start md:items-center bg-linear-to-b from-[#2e090f] via-[#21060a] to-[#160306]"
     >
-      <img alt="" width={1920} height={933} loading="lazy" className="absolute inset-0 size-full object-cover opacity-55" src={consts.media("figma/comm-illus-bg.webp")} />
+      <img alt="" width={1920} height={933} loading="lazy" className="absolute inset-0 size-full object-cover opacity-55" src={consts.media("figma/comm-illus-bg.webp")} srcSet={consts.srcSet("figma/comm-illus-bg.webp")} sizes="100vw" />
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(138,34,48,0.22),transparent_70%)] pointer-events-none"
@@ -761,6 +773,8 @@ function Illustrations({ onSelectContact }) {
               className="absolute w-[230%] h-[230%] left-[-71.89%] top-[-15.6%] max-w-none object-cover transition-transform duration-500 motion-reduce:transition-none"
               style={active.artStyle}
               src={sampleImage}
+              srcSet={sampleSrcSet}
+              sizes="(max-width: 767px) 420px, 768px"
             />
           </div>
 

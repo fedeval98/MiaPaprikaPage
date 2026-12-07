@@ -2,113 +2,117 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { consts } from "./Consts.js";
 
 function isPlainObject(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-function deepMerge(base, override) {
-  if (!isPlainObject(override)) return base;
-  const next = { ...base };
+export function deepMerge(base, override) {
+  if (override === undefined || override === null) return structuredClone(base);
+  if (Array.isArray(base)) return Array.isArray(override) ? structuredClone(override) : structuredClone(base);
+  if (!isPlainObject(base) || !isPlainObject(override)) return override;
+  const next = { ...structuredClone(base) };
   for (const [k, v] of Object.entries(override)) {
-    if (v === undefined) continue;
-    next[k] = isPlainObject(v) && isPlainObject(base[k]) ? deepMerge(base[k], v) : v;
+    next[k] = k in base && isPlainObject(base[k]) && isPlainObject(v) ? deepMerge(base[k], v) : structuredClone(v);
   }
   return next;
 }
 
 export function resolveSiteMedia(value, legacyFolder = "") {
   if (!value) return "";
-  if (/^(https?:)?\/\//u.test(value) || value.startsWith("/")) return value;
+  if (value.startsWith("data:") || value.startsWith("blob:")) return value;
+  if (/^\/(?:videos|figma|clients|clients-hd|clients-thumb|mywork|my-work|uploads)\//u.test(value)) {
+    return consts.media(value.replace(/^\/+/u, ""));
+  }
+  if (value.startsWith("/")) return value;
+  if (/^(https?:)?\/\//u.test(value)) return consts.media(value);
   const clean = value.replace(/^\/+/u, "");
   if (clean.includes("/") || clean.includes(".")) return consts.media(clean);
   return consts.media(legacyFolder ? `${legacyFolder}/${clean}.webp` : clean);
 }
 
-const DEFAULT_SECTIONS = consts.defaultCmsSections();
+const DEFAULT_BASE_SECTIONS = consts.defaultBaseCmsSections();
 
-function mergeWithDefaults(candidate, fallback) {
-  const defaults = consts.defaultCmsSections();
-  const prev = fallback || defaults;
+function mergeBaseWithServer(candidate, fallback) {
+  const base = consts.defaultBaseCmsSections();
+  const prev = fallback || base;
   return {
-    site: deepMerge(defaults.site, candidate.site ?? prev.site),
-    home: deepMerge(defaults.home, candidate.home ?? prev.home),
-    commissions: deepMerge(defaults.commissions, candidate.commissions ?? prev.commissions),
-    portfolio: deepMerge(defaults.portfolio, candidate.portfolio ?? prev.portfolio),
-    terms: deepMerge(defaults.terms, candidate.terms ?? prev.terms),
+    site: deepMerge(base.site, candidate.site ?? prev.site),
+    home: deepMerge(base.home, candidate.home ?? prev.home),
+    commissions: candidate.commissions ?? prev.commissions ?? null,
+    portfolio: candidate.portfolio ?? prev.portfolio ?? null,
+    terms: candidate.terms ?? prev.terms ?? null,
   };
 }
 
 const SiteContentContext = createContext({
-  sections: DEFAULT_SECTIONS,
-  liveSections: DEFAULT_SECTIONS,
+  sections: DEFAULT_BASE_SECTIONS,
+  liveSections: DEFAULT_BASE_SECTIONS,
   previewActive: false,
   source: "default",
   loading: false,
-  updatedAt: null,
   refreshContent: async () => {},
   applyLocalSections: () => {},
   setPreviewSections: () => {},
 });
 
 export function SiteContentProvider({ children }) {
-  const [sections, setSections] = useState(DEFAULT_SECTIONS);
-  const [previewSections, setPreviewSectionsState] = useState(null);
+  const [liveSections, setLiveSections] = useState(DEFAULT_BASE_SECTIONS);
+  const [previewOverride, setPreviewOverride] = useState(null);
   const [source, setSource] = useState("default");
   const [loading, setLoading] = useState(() => Boolean(consts.cmsApiUrl()));
-  const [updatedAt, setUpdatedAt] = useState(null);
 
-  const applyServerSections = useCallback((remoteSections, remoteUpdatedAt = null) => {
-    if (!isPlainObject(remoteSections)) return;
-    setSections((prev) => mergeWithDefaults(remoteSections, prev));
-    setSource("api");
-    if (remoteUpdatedAt) setUpdatedAt(remoteUpdatedAt);
+  const applyLocalSections = useCallback((nextSections) => {
+    if (!nextSections || typeof nextSections !== "object") return;
+    setLiveSections((prev) => mergeBaseWithServer(nextSections, prev));
+    setSource("local");
   }, []);
 
   const refreshContent = useCallback(async () => {
     const apiBase = consts.cmsApiUrl();
-    if (!apiBase) return;
+    if (!apiBase) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
-      const response = await fetch(`${apiBase}/api/content`, { cache: "no-store" });
-      if (!response.ok) return;
-      const payload = await response.json();
-      if (payload?.sections && Object.keys(payload.sections).length > 0) {
-        applyServerSections(payload.sections, payload.updatedAt ?? null);
+      const res = await fetch(`${apiBase}/api/content`, { cache: "no-store" });
+      if (!res.ok) throw new Error(`CMS HTTP ${res.status}`);
+      const data = await res.json();
+      if (data && data.sections && typeof data.sections === "object") {
+        setLiveSections((prev) => mergeBaseWithServer(data.sections, prev));
+        setSource(data.source || "d1");
       }
-    } catch {
-      // Keep built-in defaults gracefully if Worker API is unreachable
+    } catch (err) {
+      console.warn("CMS fallback to bundled defaults:", err);
     } finally {
       setLoading(false);
     }
-  }, [applyServerSections]);
+  }, []);
 
   useEffect(() => {
     refreshContent();
   }, [refreshContent]);
 
-  const applyLocalSections = useCallback((nextSections) => {
-    applyServerSections(nextSections, new Date().toISOString());
-  }, [applyServerSections]);
-
-  const setPreviewSections = useCallback((nextSections) => {
-    if (!nextSections || !isPlainObject(nextSections)) {
-      setPreviewSectionsState(null);
-      return;
-    }
-    setPreviewSectionsState(mergeWithDefaults(nextSections, DEFAULT_SECTIONS));
+  const setPreviewSections = useCallback((draftSections) => {
+    setPreviewOverride(draftSections && typeof draftSections === "object" ? draftSections : null);
   }, []);
+
+  const activeSections = useMemo(
+    () => (previewOverride ? mergeBaseWithServer(previewOverride, liveSections) : liveSections),
+    [previewOverride, liveSections]
+  );
 
   const value = useMemo(
     () => ({
-      sections: previewSections ?? sections,
-      liveSections: sections,
-      previewActive: Boolean(previewSections),
+      sections: activeSections,
+      liveSections,
+      previewActive: Boolean(previewOverride),
       source,
       loading,
-      updatedAt,
       refreshContent,
       applyLocalSections,
       setPreviewSections,
     }),
-    [sections, previewSections, source, loading, updatedAt, refreshContent, applyLocalSections, setPreviewSections]
+    [activeSections, liveSections, previewOverride, source, loading, refreshContent, applyLocalSections, setPreviewSections]
   );
 
   return <SiteContentContext.Provider value={value}>{children}</SiteContentContext.Provider>;
@@ -116,4 +120,11 @@ export function SiteContentProvider({ children }) {
 
 export function useSiteContent() {
   return useContext(SiteContentContext);
+}
+
+/** Merges a lazy route's local default schema with any live D1/preview section payload. */
+export function useResolvedSection(sectionKey, fallbackDefault) {
+  const { sections } = useSiteContent();
+  const raw = sections[sectionKey];
+  return useMemo(() => (raw ? deepMerge(fallbackDefault, raw) : fallbackDefault), [fallbackDefault, raw]);
 }

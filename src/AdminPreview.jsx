@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, CheckCircle, CloudArrowUp, Eye, WarningCircle } from "@phosphor-icons/react";
 import { useSiteContent } from "./ContentContext";
+import { hydrateFullSections } from "./defaults/allDefaults.js";
 import Home from "./Home.jsx";
 import Commissions from "./Commissions.jsx";
 import Portfolio from "./Portfolio.jsx";
@@ -37,7 +38,7 @@ export default function AdminPreview() {
 
   const [stored] = useState(() => loadStoredDraftState());
   const [dirtyTabs, setDirtyTabs] = useState(() => stored?.dirtyTabs || {});
-  const [previewDraft, setPreviewDraft] = useState(() => stored?.draft || liveSections);
+  const [previewDraft, setPreviewDraft] = useState(() => stored?.draft || hydrateFullSections(liveSections));
   const [publishing, setPublishing] = useState(false);
   const [notice, setNotice] = useState(null);
 

@@ -14,8 +14,8 @@ import {
   UploadSimple,
   WarningCircle,
 } from "@phosphor-icons/react";
-import consts from "./Consts";
 import { resolveSiteMedia, useSiteContent } from "./ContentContext";
+import { buildDefaultCmsSections, hydrateFullSections } from "./defaults/allDefaults.js";
 import {
   API_OVERRIDE_KEY,
   CMS_TABS,
@@ -1379,7 +1379,7 @@ export default function Admin() {
 
   const [activeTab, setActiveTab] = useState(initialTab);
   const [draft, setDraft] = useState(() => {
-    const base = structuredClone(liveSections);
+    const base = hydrateFullSections(liveSections);
     if (storedInit?.draft) {
       for (const tab of TABS) {
         if (storedInit.dirtyTabs?.[tab.id] && storedInit.draft[tab.id]) {
@@ -1401,11 +1401,12 @@ export default function Admin() {
   }, [setPreviewSections]);
 
   useEffect(() => {
+    const full = hydrateFullSections(liveSections);
     setDraft((prev) => {
       const next = { ...prev };
       for (const tab of TABS) {
         if (!dirtyTabs[tab.id]) {
-          next[tab.id] = structuredClone(liveSections[tab.id]);
+          next[tab.id] = structuredClone(full[tab.id]);
         }
       }
       return next;
@@ -1525,7 +1526,7 @@ export default function Admin() {
     setSaving(true);
     setBanner(null);
     try {
-      const defaults = consts.defaultCmsSections();
+      const defaults = buildDefaultCmsSections();
       const res = await publishSectionsBatch(
         apiBase,
         token,
@@ -1725,7 +1726,7 @@ export default function Admin() {
                 <button
                   type="button"
                   onClick={() => {
-                    const fresh = consts.defaultCmsSections()[activeTab];
+                    const fresh = buildDefaultCmsSections()[activeTab];
                     updateTabDraft(activeTab, structuredClone(fresh));
                     setBanner({
                       type: "success",

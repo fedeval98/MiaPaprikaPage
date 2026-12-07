@@ -1,0 +1,102 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Mia Paprika Studio Public CMS & Agentic API",
+    "version": "1.0.0",
+    "description": "Read-only JSON, Markdown, and MCP HTTP endpoints backed by Cloudflare Workers, D1, and R2 for Mia Paprika's Live2D VTuber & Illustration studio.",
+    "contact": {
+      "name": "Mia Paprika",
+      "email": "miapaprikacontact@gmail.com",
+      "url": "https://miapaprikapage.vercel.app/"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://miapaprika-cms-api.fede-val9806.workers.dev",
+      "description": "Cloudflare Workers Production Edge API"
+    }
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Check Worker, D1 database, R2 storage, and agentic endpoint status",
+        "responses": {
+          "200": {
+            "description": "Service health status JSON"
+          }
+        }
+      }
+    },
+    "/api/content": {
+      "get": {
+        "operationId": "getSiteContent",
+        "summary": "Fetch complete live CMS content (waitlist status, pricing tiers, portfolio archive, terms of service)",
+        "responses": {
+          "200": {
+            "description": "JSON content map (`site`, `home`, `commissions`, `portfolio`, `terms`) or Markdown when Accept: text/markdown"
+          }
+        }
+      }
+    },
+    "/api/markdown/{page}": {
+      "get": {
+        "operationId": "getPageMarkdown",
+        "summary": "Render live D1 data as clean Markdown for a specific site route",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["home", "commissions", "portfolio", "terms"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Markdown representation (`text/markdown; charset=utf-8`)"
+          }
+        }
+      }
+    },
+    "/api/mcp": {
+      "get": {
+        "operationId": "describeMcpServer",
+        "summary": "Retrieve MCP server metadata and tool definitions",
+        "responses": {
+          "200": {
+            "description": "MCP server capabilities and tool list"
+          }
+        }
+      },
+      "post": {
+        "operationId": "callMcpJsonRpc",
+        "summary": "Invoke Model Context Protocol JSON-RPC 2.0 methods (`initialize`, `tools/list`, `tools/call`)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["jsonrpc", "method"],
+                "properties": {
+                  "jsonrpc": { "type": "string", "const": "2.0" },
+                  "id": { "type": ["string", "integer"] },
+                  "method": { "type": "string", "enum": ["initialize", "ping", "tools/list", "tools/call"] },
+                  "params": { "type": "object" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "JSON-RPC 2.0 tool execution response"
+          }
+        }
+      }
+    }
+  }
+}

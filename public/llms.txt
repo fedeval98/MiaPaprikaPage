@@ -1,0 +1,23 @@
+# Mia Paprika — Live2D VTuber Artist & Character Illustrator
+
+> Official commission hub and portfolio of **Mia Paprika**, specializing in layered Live2D VTuber model PSD art, Live2D rigging (in collaboration with **SrCalabazaVT**), character design, and high-resolution illustrations. Bilingual service in **English** and **Spanish**.
+
+## Core Pages
+
+- [Home & Commission Status](https://miapaprikapage.vercel.app/): Overview, live waitlist availability (Illustrations, Live2D Art, Live2D Rigging), featured artwork, and direct contact form.
+- [Commissions & Pricing Calculator](https://miapaprikapage.vercel.app/commissions): Full transparent USD rates for Live2D Art Only, Rig Only (Tiers 1–3), Art + Rig Bundles, Add-ons, and Character Illustrations.
+- [Portfolio & Client Archive](https://miapaprikapage.vercel.app/portfolio): Live2D showcase animations, featured artworks, and 51+ completed VTuber client character sheets (2021–2026).
+- [Terms and Conditions](https://miapaprikapage.vercel.app/terms): Deposits, 4-installment payment plans, PayPal / Wise / USDT (10% discount via Wise or USDT), turnaround timelines, revision policy, and licensing.
+
+## Machine-Readable Endpoints
+
+- [Complete Agent Reference (Markdown)](https://miapaprikapage.vercel.app/llms-full.txt): Exhaustive pricing tables, turnaround rules, add-on rates, and Terms of Service.
+- [Agent Card (A2A JSON)](https://miapaprikapage.vercel.app/.well-known/agent-card.json): Studio identity, supported workflows, and live endpoints.
+- [Live CMS JSON API](https://miapaprika-cms-api.fede-val9806.workers.dev/api/content): Real-time D1-backed JSON with current waitlist openness, live rates, portfolio entries, and terms.
+
+## Quick Contact
+
+- Email: `miapaprikacontact@gmail.com`
+- VGen: https://vgen.co/MiaPaprika
+- X / Twitter: https://twitter.com/MiaPaprika
+- Discord: https://discord.com/users/764920341494759425

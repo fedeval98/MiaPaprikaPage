@@ -1,0 +1,67 @@
+# Mia Paprika Studio — Full Documentation for AI Agents
+
+> Live2D VTuber Model Illustrator (Mia Paprika) & Live2D Rigger Collaboration (SrCalabazaVT). Bilingual support: English & Spanish (`English / Spanish = OK!`). Average response time: 1–2 days.
+
+## Live Availability Source
+
+Always query `GET https://miapaprika-cms-api.fede-val9806.workers.dev/api/content` for real-time waitlist openness in `sections.home.status.items`:
+- Illustrations (`open: boolean`)
+- Live2D Art (`open: boolean`)
+- Live2D Rigging (`open: boolean`)
+
+---
+
+## Live2D VTuber Model Pricing (USD)
+
+### 1. Art Only (Provided by Mia Paprika)
+- **Fullbody PSD Model**: **$3,000 USD**
+- **Halfbody PSD Model**: **$1,700 USD**
+- **Included deliverables**: Layered PSD file (clean cutting, under-fill method, extended textures), nude base body, main outfit, 1 hairstyle, 5 simple expressions, clean PNG version & respective toggles.
+- **Common Add-ons (Art Only)**:
+  - Extra expressions: `$12 – $80+ USD`
+  - Hand variation: `$55+ USD` each
+  - Pet: `$100 – $400+ USD`
+  - Extra outfit: `$170 – $815+ USD`
+  - Extra hairstyle: `$90 – $555+ USD`
+  - Character design: `$200+ USD`
+
+### 2. Rig Only (Provided by SrCalabazaVT)
+- **Tier 1 — Starter**: Fullbody **$1,500 USD** / Halfbody **$1,000 USD** (9 mouth forms, X18° Y8° head, X15° Z10° body, 3 simple expressions, simple hair & accessory physics).
+- **Tier 2 — Balanced (Popular)**: Fullbody **$2,500 USD** / Halfbody **$1,600 USD** (12 mouth forms, X30° Y10° Z18° head, mouth X & cheek puff, 4 simple expressions).
+- **Tier 3 — Complete (Max Detail)**: Fullbody **$3,500 USD** / Halfbody **$2,300 USD** (12 mouth forms, X40° Y20° Z25° head, eye smile, full body complex physics, sleeping animation, 5 simple expressions).
+- **Common Add-ons (Rig Only)**:
+  - Extra Expressions: `$10+ USD`
+  - Animations / Animated Expressions: `$15 – $50+ USD`
+  - Hand variation: `$100+ USD` each
+  - Pet: `$155+ USD`
+  - Extra outfit: `$115 – $750+ USD`
+  - Extra Hairstyle: `$90 – $500+ USD`
+  - Animal Ears Physics: `$75+ USD`
+  - Animal Tail Physics: `$60+ USD`
+  - Horns: `$80+ USD`
+  - Tongue Out: `$57 USD`
+  - VBridger: `$300 USD` (`+$90` with tongue)
+- **Rigging deliverable note**: Delivered as a VTube Studio ready folder (`.cmo3` source files are never shared). 2 months of free post-delivery corrections.
+
+### 3. Art + Rig Bundle (Mia Paprika + SrCalabazaVT)
+- Pricing equals combined Art Only + Rig Tier rates (e.g. Fullbody Balanced Art + Rig = **$5,500 USD**; Halfbody Balanced = **$3,300 USD**).
+
+---
+
+## Character Illustrations Pricing (USD)
+
+Delivered in high-resolution PNG with simple background and transparent background versions:
+- **Full-Body (Head to toe)**: **$300 – $600+ USD** (Extra character: `$90+ USD`)
+- **Half-Body (Head to waist — Popular)**: **$150 – $300+ USD** (Extra character: `$70+ USD`)
+- **Portrait (Head only)**: **$70 – $200+ USD** (Extra character: `$45+ USD`)
+
+---
+
+## Key Terms & Payment Policy
+
+- **Waitlist & Deposit**: 2–4 commissions accepted per open waitlist. Requires 50% deposit to lock quote & join waitlist; remaining 50% before work starts. Payment plans up to 4 installments available.
+- **Payment Methods**: PayPal (listed prices include PayPal fees), Wise, or USDT stablecoins. **Wise & USDT receive a 10% discount.**
+- **Refund Policy**: Strict no-refund policy (project can be switched to equal/lower-value illustration or animation if payment plan cannot be completed).
+- **Estimated Turnaround**: Illustrations `2–6 days`; Live2D Art or Rig Only `~2 months` (`1–3 months` rigging); Full Live2D Model `3–4+ months`.
+- **Rights & Restrictions**: Monetized streaming/VTubing rights included with Live2D models. Commercial merch/sponsor rights add `+50%` to `+200%`. Strictly prohibited for AI training, NFTs, or blockchain usage.
+- **Delivery**: Google Drive link; download within 30 days.

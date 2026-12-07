@@ -1,12 +1,13 @@
 import { useRef, useState } from "react";
 import { CaretDown, CaretLeft, CaretRight, MagnifyingGlassPlus, Play } from "@phosphor-icons/react";
 import { Navigation, ContactCTA, Footer, MyWork, ImageLightbox, SectionDots } from "./shared.jsx";
-import { useSiteContent, resolveSiteMedia } from "./ContentContext.jsx";
+import { useResolvedSection, resolveSiteMedia } from "./ContentContext.jsx";
+import { CLIENT_DIMENSIONS, DEFAULT_PORTFOLIO_SECTION } from "./defaults/portfolioDefaults.js";
 import { consts } from "./Consts.js";
 
 function Gallery() {
-  const { sections } = useSiteContent();
-  const gallerySection = sections.portfolio.gallerySection;
+  const portfolioSection = useResolvedSection("portfolio", DEFAULT_PORTFOLIO_SECTION);
+  const gallerySection = portfolioSection.gallerySection;
   const galleryItems = gallerySection.slides.map((item) => ({
     ...item,
     src: resolveSiteMedia(item.src),
@@ -49,15 +50,6 @@ function Gallery() {
       id="gallery"
       className="relative w-full overflow-hidden bg-linear-to-b from-[#2e090f] via-[#21060a] to-[#160306] min-h-[calc(100dvh-60px)] md:min-h-[min(calc(100dvh-76px),920px)] flex flex-col justify-center py-4 md:py-5 lg:py-6"
     >
-      <img
-        alt=""
-        width={1024}
-        height={1024}
-        fetchPriority="low"
-        decoding="async"
-        className="absolute inset-0 size-full object-cover opacity-20 pointer-events-none"
-        src={consts.media("figma/noise-texture.webp")}
-      />
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(138,34,48,0.28),transparent_65%)] pointer-events-none"
@@ -129,14 +121,20 @@ function Gallery() {
                       aria-label={`Open ${item.label} in full view`}
                       className="group relative block w-full border-0 bg-transparent p-0 cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc]"
                     >
-                      <img
-                        alt={item.label}
-                        width={item.width || 1600}
-                        height={item.height || 900}
-                        loading={i === 0 ? "eager" : "lazy"}
-                        className="w-full aspect-video object-contain"
-                        src={item.src}
-                      />
+                      {Math.abs(i - slide) <= 1 ? (
+                        <img
+                          alt={item.label}
+                          width={item.width || 1600}
+                          height={item.height || 900}
+                          loading={i === 0 ? "eager" : "lazy"}
+                          className="w-full aspect-video object-contain"
+                          src={item.src}
+                          srcSet={consts.srcSet(item.src)}
+                          sizes="(max-width: 767px) 380px, 768px"
+                        />
+                      ) : (
+                        <div className="w-full aspect-video bg-[#0d0d0d]" />
+                      )}
                       <span
                         aria-hidden="true"
                         className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-[#1a0508]/80 backdrop-blur-sm border border-[#efe8e9]/20 px-3 py-1 font-raleway text-[12px] text-[#efe8e9]/90 opacity-85 group-hover:opacity-100 transition-opacity"
@@ -177,7 +175,16 @@ function Gallery() {
                     : "border-[#efe8e9]/20 opacity-55 hover:opacity-90"
                 }`}
               >
-                <img alt="" width={item.width || 1600} height={item.height || 900} loading="lazy" className="size-full object-cover" src={thumbSrc} />
+                <img
+                  alt=""
+                  width={item.width || 1600}
+                  height={item.height || 900}
+                  loading="lazy"
+                  className="size-full object-cover"
+                  src={thumbSrc}
+                  srcSet={consts.srcSet(thumbSrc)}
+                  sizes="100px"
+                />
                 {item.type === "video" && (
                   <span
                     aria-hidden="true"
@@ -206,10 +213,18 @@ function Gallery() {
 
 function ClientCard({ file, imageUrl, width, height, name, zoom = "h-[400%]", onClick }) {
   const hasCustomX = /\bleft-/u.test(zoom);
-  const dims = file ? consts.clientDimensions(file) : null;
+  const dims = file ? (CLIENT_DIMENSIONS[file] ?? null) : null;
   const imgW = width || dims?.[0] || 900;
   const imgH = height || dims?.[1] || 1600;
-  const cardSrc = imageUrl ? resolveSiteMedia(imageUrl, "clients") : resolveSiteMedia(file, "clients");
+  const cardSrc = imageUrl
+    ? resolveSiteMedia(imageUrl, "clients")
+    : file
+      ? resolveSiteMedia(file, "clients-thumb")
+      : "";
+  const cardSrcSet =
+    !imageUrl && file
+      ? `${resolveSiteMedia(file, "clients-thumb")} 360w, ${resolveSiteMedia(file, "clients")} 900w`
+      : undefined;
   const maskStyle = { maskImage: `url("${consts.media("figma/client-card-mask.svg")}")` };
   return (
     <button
@@ -249,6 +264,8 @@ function ClientCard({ file, imageUrl, width, height, name, zoom = "h-[400%]", on
                 hasCustomX ? "" : "left-1/2 -translate-x-1/2"
               } ${zoom}`}
               src={cardSrc}
+              srcSet={cardSrcSet}
+              sizes={cardSrcSet ? "(max-width: 639px) 136px, 240px" : undefined}
             />
           </div>
         </div>
@@ -272,8 +289,8 @@ function ClientCard({ file, imageUrl, width, height, name, zoom = "h-[400%]", on
 }
 
 function Clients() {
-  const { sections } = useSiteContent();
-  const clientsSection = sections.portfolio.clientsSection;
+  const portfolioSection = useResolvedSection("portfolio", DEFAULT_PORTFOLIO_SECTION);
+  const clientsSection = portfolioSection.clientsSection;
   const clientsList = clientsSection.clients;
   const clientGroups = clientsList.reduce((groups, client, idx) => {
     const entry = { ...client, index: idx };

@@ -1,0 +1,21 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://miapaprikapage.vercel.app/",
+      "describedBy": [
+        { "href": "https://miapaprikapage.vercel.app/llms.txt", "type": "text/markdown" },
+        { "href": "https://miapaprikapage.vercel.app/llms-full.txt", "type": "text/markdown" }
+      ],
+      "service-desc": [
+        { "href": "https://miapaprikapage.vercel.app/.well-known/openapi.json", "type": "application/openapi+json" }
+      ],
+      "item": [
+        { "href": "https://miapaprika-cms-api.fede-val9806.workers.dev/api/content", "type": "application/json" },
+        { "href": "https://miapaprika-cms-api.fede-val9806.workers.dev/api/mcp", "type": "application/json" },
+        { "href": "https://miapaprika-cms-api.fede-val9806.workers.dev/api/markdown", "type": "text/markdown" },
+        { "href": "https://miapaprikapage.vercel.app/.well-known/agent-card.json", "type": "application/json" },
+        { "href": "https://miapaprikapage.vercel.app/.well-known/mcp/server-card.json", "type": "application/json" }
+      ]
+    }
+  ]
+}

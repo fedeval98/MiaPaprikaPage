@@ -1,0 +1,35 @@
+{
+  "name": "Mia Paprika Studio",
+  "description": "Official Live2D VTuber model art, rigging (with SrCalabazaVT), and character illustration studio of Mia Paprika. Supports English and Spanish, live WebMCP browser tools, and remote MCP JSON-RPC 2.0.",
+  "url": "https://miapaprikapage.vercel.app",
+  "version": "1.1.0",
+  "provider": {
+    "organization": "Mia Paprika",
+    "url": "https://miapaprikapage.vercel.app",
+    "contactEmail": "miapaprikacontact@gmail.com"
+  },
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "mcpEndpoint": "https://miapaprika-cms-api.fede-val9806.workers.dev/api/mcp",
+    "webMcpTools": [
+      "get_commission_status",
+      "get_commissions_catalog",
+      "estimate_commission_quote",
+      "search_portfolio",
+      "get_terms_summary",
+      "prepare_commission_request"
+    ]
+  },
+  "defaultInputModes": ["text/plain", "application/json"],
+  "defaultOutputModes": ["text/html", "text/markdown", "application/json"],
+  "documentation": {
+    "llmsTxt": "https://miapaprikapage.vercel.app/llms.txt",
+    "llmsFullTxt": "https://miapaprikapage.vercel.app/llms-full.txt",
+    "apiCatalog": "https://miapaprikapage.vercel.app/.well-known/api-catalog",
+    "openApi": "https://miapaprikapage.vercel.app/.well-known/openapi.json",
+    "mcpServerCard": "https://miapaprikapage.vercel.app/.well-known/mcp/server-card.json",
+    "liveContentApi": "https://miapaprika-cms-api.fede-val9806.workers.dev/api/content",
+    "remoteMcpEndpoint": "https://miapaprika-cms-api.fede-val9806.workers.dev/api/mcp"
+  }
+}

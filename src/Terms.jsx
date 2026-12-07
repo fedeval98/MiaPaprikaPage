@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { CaretDown } from "@phosphor-icons/react";
 import { Navigation, ContactCTA, Footer } from "./shared.jsx";
-import { useSiteContent } from "./ContentContext.jsx";
+import { useResolvedSection } from "./ContentContext.jsx";
+import { DEFAULT_TERMS_SECTION } from "./defaults/termsDefaults.js";
 import { consts } from "./Consts.js";
 
 function renderInline(text, keyPrefix = "") {
@@ -130,8 +131,7 @@ function TableOfContents({ sections, activeId }) {
 }
 
 export default function Terms() {
-  const { sections: siteSections } = useSiteContent();
-  const termsData = siteSections.terms;
+  const termsData = useResolvedSection("terms", DEFAULT_TERMS_SECTION);
   const sections = termsData.sections;
   const [activeId, setActiveId] = useState(sections[0]?.id ?? "");
   const sectionRefs = useRef({});
@@ -162,15 +162,15 @@ export default function Terms() {
             width={1920}
             height={729}
             fetchPriority="high"
+            decoding="sync"
             className="absolute inset-0 size-full object-cover"
             src={consts.media("figma/terms-hero-bg.webp")}
+            srcSet={consts.srcSet("figma/terms-hero-bg.webp")}
+            sizes="100vw"
           />
-          <img
-            alt=""
-            width={1024}
-            height={1024}
-            className="absolute inset-0 size-full object-cover opacity-30 pointer-events-none"
-            src={consts.media("figma/noise-texture.webp")}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 opacity-35 pointer-events-none bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(12,2,4,0.55))]"
           />
           <div
             aria-hidden="true"

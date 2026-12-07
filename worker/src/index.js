@@ -1,5 +1,5 @@
 const VALID_SECTIONS = new Set(["site", "home", "commissions", "portfolio", "terms"]);
-const VALID_FOLDERS = new Set(["clients", "clients-hd", "my-work", "figma", "videos", "uploads"]);
+const VALID_FOLDERS = new Set(["clients", "clients-hd", "clients-thumb", "mywork", "my-work", "figma", "videos", "uploads"]);
 const ALLOWED_MIME_TYPES = new Set([
   "image/webp",
   "image/png",
@@ -146,6 +146,236 @@ function jsonResponse(request, env, data, status = 200, extraHeaders = {}) {
   });
 }
 
+function publicCorsHeaders() {
+  return {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Accept, Mcp-Session-Id",
+    "Access-Control-Max-Age": "86400",
+  };
+}
+
+async function loadSectionsMap(env) {
+  const { results } = await env.DB.prepare("SELECT key, data, updated_at FROM sections").all();
+  const sections = {};
+  let latest = null;
+  for (const row of results || []) {
+    try {
+      sections[row.key] = JSON.parse(row.data);
+    } catch {
+      // Skip malformed row gracefully
+    }
+    if (!latest || row.updated_at > latest) latest = row.updated_at;
+  }
+  return { updatedAt: latest, sections };
+}
+
+function renderMarkdownPage(page, sections, mediaBase) {
+  const cleanPage = String(page || "home").toLowerCase();
+  const home = sections.home || {};
+  const site = sections.site || {};
+  const comm = sections.commissions || {};
+  const portfolio = sections.portfolio || {};
+  const terms = sections.terms || {};
+
+  if (cleanPage === "commissions") {
+    const m = comm.modelsSection?.models?.content || [];
+    const art = m[0] || {};
+    const rigTiers = m[1]?.tiers || [];
+    const illus = comm.illustrationsSection?.illustrations?.content || [];
+    return [
+      `# ${comm.modelsSection?.title || "Vtuber Models & Commissions"} — Mia Paprika`,
+      "",
+      `> ${comm.modelsSection?.eyebrow || "Live2D Artwork & Rigging"}`,
+      "",
+      "## Live2D Art Only (Provided by Mia Paprika)",
+      art.fullbody ? `- **Fullbody PSD Model**: $${art.fullbody} USD` : "- **Fullbody PSD Model**: $3,000 USD",
+      art.halfbody ? `- **Halfbody PSD Model**: $${art.halfbody} USD` : "- **Halfbody PSD Model**: $1,700 USD",
+      ...(art.features || []).map((f) => `  - ${f}`),
+      "",
+      "## Live2D Rig Only (Provided by SrCalabazaVT)",
+      ...rigTiers.map((t) => `- **${t.code} ${t.name}**: Fullbody $${t.fullbody} USD · Halfbody $${t.halfbody} USD — ${t.tagline}`),
+      "",
+      "## Illustrations",
+      ...illus.map((item) => `- **${item.title}** (${item.scopeDesc}): ${item.rangeLabel} · Extra character ${item.extraCharLabel}`),
+      "",
+      `- Contact: ${site.contactEmail || "miapaprikacontact@gmail.com"}`,
+    ].join("\n");
+  }
+
+  if (cleanPage === "portfolio") {
+    const clients = portfolio.clientsSection?.clients || [];
+    const slides = portfolio.gallerySection?.slides || [];
+    return [
+      `# ${portfolio.gallerySection?.title || "Portfolio"} — Mia Paprika`,
+      "",
+      `> ${portfolio.gallerySection?.eyebrow || "Live2D Showcase & Featured Art"} (${clients.length} client models archived)`,
+      "",
+      "## Featured Showcase",
+      ...slides.map((s) => `- **${s.label}** (${s.type}): ${s.src}`),
+      "",
+      "## Client Models",
+      ...clients.map((c) => `- **${c.name}** (${c.year}): ${c.hdUrl || c.imageUrl || `${mediaBase}/clients-hd/${c.file}.webp`}`),
+    ].join("\n");
+  }
+
+  if (cleanPage === "terms") {
+    const secs = terms.sections || [];
+    return [
+      `# ${terms.title || "Terms and Conditions"} — Mia Paprika`,
+      "",
+      `> ${terms.subtitle || "Commission Guidelines & Policy"}`,
+      "",
+      ...secs.flatMap((s) => [
+        `## ${s.title}`,
+        ...(s.items || []).map((it) => `- ${it.replace(/^❥\s*/u, "")}`),
+        "",
+      ]),
+    ].join("\n");
+  }
+
+  const statuses = home.status?.items || [];
+  return [
+    `# ${home.hero?.title || "Mia Paprika"} — ${home.hero?.eyebrow || "Live2D Artist & Character Illustrator"}`,
+    "",
+    `> ${home.hero?.bio || "Live2D models & character illustrations."} (${home.hero?.bioHighlight || "English / Spanish = OK!"})`,
+    "",
+    `Last updated: ${home.hero?.updatedLabel || ""}`,
+    "",
+    "## Live Commission Availability",
+    ...statuses.map((s) => `- **${s.label}**: ${s.open ? "Open" : "Closed"}`),
+    "",
+    home.status?.description || "",
+    "",
+    `- Response time: ${home.status?.responseTime || "Usually 1–2 days"}`,
+    `- Contact Email: ${site.contactEmail || "miapaprikacontact@gmail.com"}`,
+    "",
+    "## Navigation",
+    "- Commissions & Pricing: `/commissions`",
+    "- Portfolio & Clients: `/portfolio`",
+    "- Terms and Conditions: `/terms`",
+  ].join("\n");
+}
+
+const MCP_TOOLS = [
+  {
+    name: "get_commission_status",
+    description: "Returns real-time commission availability (Illustrations, Live2D Art, Live2D Rigging), response time, and contact info from live D1.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "estimate_commission_quote",
+    description: "Calculates an estimated USD commission cost (art_only, rig_only, art_and_rig, or illustration) including 10% Wise/USDT discount.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        category: { type: "string", enum: ["art_only", "rig_only", "art_and_rig", "illustration"] },
+        scope: { type: "string", enum: ["fullbody", "halfbody", "portrait"] },
+        rigTier: { type: "integer", enum: [1, 2, 3] },
+        extraCharacters: { type: "integer", minimum: 0, maximum: 10 },
+        addonIds: { type: "array", items: { type: "string" } },
+      },
+      required: ["category"],
+    },
+  },
+  {
+    name: "search_portfolio",
+    description: "Searches commissioned VTuber client models by year or name and returns showcase gallery entries.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string" },
+        year: { type: "integer" },
+        limit: { type: "integer", minimum: 1, maximum: 60 },
+      },
+    },
+  },
+  {
+    name: "get_terms_summary",
+    description: "Returns Terms and Conditions sections, optionally filtered by topic keyword (payment, refund, deadline, revision, rigging, commercial).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        topic: { type: "string" },
+      },
+    },
+  },
+];
+
+function executeMcpTool(name, args, sections) {
+  if (name === "get_commission_status") {
+    const home = sections.home || {};
+    const site = sections.site || {};
+    return {
+      updatedLabel: home.hero?.updatedLabel || null,
+      statuses: home.status?.items || [],
+      responseTime: home.status?.responseTime || "1–2 days",
+      languages: ["English", "Spanish"],
+      contactEmail: site.contactEmail || "miapaprikacontact@gmail.com",
+    };
+  }
+  if (name === "estimate_commission_quote") {
+    const comm = sections.commissions || {};
+    const models = comm.modelsSection?.models?.content || [];
+    const category = args?.category || "art_and_rig";
+    const scope = args?.scope || "fullbody";
+    const bodyKey = scope === "halfbody" ? "halfbody" : "fullbody";
+    if (category === "illustration") {
+      const list = comm.illustrationsSection?.illustrations?.content || [];
+      const match = list.find((x) => x.id === scope) || list[0] || { id: "fullbody", maxPrice: 600, extraCharPrice: 90 };
+      const extraCost = Math.max(0, Number(args?.extraCharacters) || 0) * (match.extraCharPrice || 0);
+      const total = (match.maxPrice || 0) + extraCost;
+      return { category, scope: match.id, rangeLabel: match.rangeLabel, estimatedMaxUsd: total, wiseOrUsdtDiscountedMaxUsd: Math.round(total * 0.9), currency: "USD" };
+    }
+    const art = models[0] || { fullbody: 3000, halfbody: 1700, addons: [] };
+    const rig = models[1] || { tiers: [{ id: 1, name: "Starter", fullbody: 1500, halfbody: 1000 }, { id: 2, name: "Balanced", fullbody: 2500, halfbody: 1600 }, { id: 3, name: "Complete", fullbody: 3500, halfbody: 2300 }], addons: [] };
+    const bundle = models[2] || { addons: [] };
+    const tierObj = (rig.tiers || []).find((t) => t.id === Number(args?.rigTier || 2)) || rig.tiers?.[1] || { name: "Balanced", fullbody: 2500, halfbody: 1600 };
+    const baseUsd = category === "art_only" ? art[bodyKey] : category === "rig_only" ? tierObj[bodyKey] : (art[bodyKey] || 0) + (tierObj[bodyKey] || 0);
+    const addonSource = category === "art_only" ? (art.addons || []) : category === "rig_only" ? (rig.addons || []) : (bundle.addons || []);
+    const selected = new Set(Array.isArray(args?.addonIds) ? args.addonIds : []);
+    const chosen = addonSource.filter((a) => selected.has(a.id));
+    const totalUsd = baseUsd + chosen.reduce((s, a) => s + (Number(a.price) || 0), 0);
+    return {
+      category,
+      scope: bodyKey,
+      rigTier: category === "art_only" ? null : tierObj.name,
+      baseUsd,
+      addons: chosen.map((a) => ({ id: a.id, label: a.label, priceUsd: a.price })),
+      estimatedTotalUsd: totalUsd,
+      wiseOrUsdtDiscountedUsd: Math.round(totalUsd * 0.9),
+      deposit50PercentUsd: Math.round(totalUsd * 0.5),
+      currency: "USD",
+    };
+  }
+  if (name === "search_portfolio") {
+    const portfolio = sections.portfolio || {};
+    const q = String(args?.query || "").trim().toLowerCase();
+    const yr = args?.year ? Number(args.year) : null;
+    const limit = Math.min(60, Math.max(1, Number(args?.limit) || 20));
+    let clients = portfolio.clientsSection?.clients || [];
+    if (yr) clients = clients.filter((c) => Number(c.year) === yr);
+    if (q) clients = clients.filter((c) => String(c.name || "").toLowerCase().includes(q));
+    return {
+      totalMatched: clients.length,
+      clients: clients.slice(0, limit).map((c) => ({ name: c.name, year: c.year, file: c.file })),
+      showcaseSlides: (portfolio.gallerySection?.slides || []).map((s) => ({ label: s.label, type: s.type })),
+    };
+  }
+  if (name === "get_terms_summary") {
+    const secs = sections.terms?.sections || [];
+    const topic = String(args?.topic || "").trim().toLowerCase();
+    const filtered = topic
+      ? secs.filter((s) => s.title.toLowerCase().includes(topic) || (s.items || []).some((it) => it.toLowerCase().includes(topic)))
+      : secs;
+    return {
+      count: filtered.length,
+      sections: filtered.map((s) => ({ id: s.id, title: s.title, items: (s.items || []).map((it) => it.replace(/^❥\s*/u, "")) })),
+    };
+  }
+  return null;
+}
+
 async function requireAdmin(request, env) {
   const secret = env.SESSION_SECRET || env.ADMIN_PASSWORD;
   if (!secret) {
@@ -193,11 +423,46 @@ async function saveSectionWithHistory(env, key, dataObj) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const { pathname } = url;
 
+    if (pathname.startsWith("/media/") && (request.method === "GET" || request.method === "HEAD")) {
+      const key = decodeURIComponent(pathname.slice("/media/".length)).replace(/^\/+/u, "");
+      if (!key || key.includes("..") || !env.MEDIA) {
+        return new Response("Not found", { status: 404 });
+      }
+      const cache = typeof caches !== "undefined" && caches.default ? caches.default : null;
+      const cacheKey = new Request(url.toString(), { method: "GET" });
+      if (cache && request.method === "GET") {
+        const cached = await cache.match(cacheKey);
+        if (cached) return cached;
+      }
+      const obj = await env.MEDIA.get(key);
+      if (!obj) {
+        return new Response("Not found", { status: 404 });
+      }
+      const headers = new Headers();
+      obj.writeHttpMetadata(headers);
+      headers.set("etag", obj.httpEtag);
+      headers.set("cache-control", "public, max-age=31536000, immutable");
+      headers.set("access-control-allow-origin", "*");
+      headers.set("timing-allow-origin", "*");
+      if (!headers.get("content-type")) {
+        if (key.endsWith(".svg")) headers.set("content-type", "image/svg+xml");
+        else if (key.endsWith(".webp")) headers.set("content-type", "image/webp");
+      }
+      const response = new Response(request.method === "HEAD" ? null : obj.body, { headers });
+      if (cache && request.method === "GET" && ctx?.waitUntil) {
+        ctx.waitUntil(cache.put(cacheKey, response.clone()));
+      }
+      return response;
+    }
+
     if (request.method === "OPTIONS") {
+      if (pathname === "/api/mcp" || pathname === "/api/content" || pathname === "/api/health" || pathname.startsWith("/api/markdown")) {
+        return new Response(null, { status: 204, headers: publicCorsHeaders() });
+      }
       if (!isOriginAllowed(request.headers.get("Origin") || "", env)) {
         return new Response("Forbidden origin", { status: 403 });
       }
@@ -206,32 +471,118 @@ export default {
 
     try {
       if (pathname === "/api/health" && request.method === "GET") {
-        return jsonResponse(request, env, {
-          ok: true,
-          hasDb: Boolean(env.DB),
-          hasMedia: Boolean(env.MEDIA),
-        });
+        return Response.json(
+          {
+            ok: true,
+            hasDb: Boolean(env.DB),
+            hasMedia: Boolean(env.MEDIA),
+            agentic: { mcp: "/api/mcp", markdown: "/api/markdown" },
+          },
+          { status: 200, headers: publicCorsHeaders() }
+        );
       }
 
       if (pathname === "/api/content" && request.method === "GET") {
-        const { results } = await env.DB.prepare("SELECT key, data, updated_at FROM sections").all();
-        const sections = {};
-        let latest = null;
-        for (const row of results || []) {
-          try {
-            sections[row.key] = JSON.parse(row.data);
-          } catch {
-            // Skip malformed row gracefully
-          }
-          if (!latest || row.updated_at > latest) latest = row.updated_at;
+        const { updatedAt, sections } = await loadSectionsMap(env);
+        const accept = request.headers.get("Accept") || "";
+        if (accept.includes("text/markdown")) {
+          const md = renderMarkdownPage("home", sections, env.MEDIA_PUBLIC_URL || "");
+          return new Response(md, {
+            status: 200,
+            headers: {
+              ...publicCorsHeaders(),
+              "Content-Type": "text/markdown; charset=utf-8",
+              "Vary": "Accept",
+              "Cache-Control": "public, max-age=15, stale-while-revalidate=60",
+            },
+          });
         }
-        return jsonResponse(
-          request,
-          env,
-          { updatedAt: latest, sections },
-          200,
-          { "Cache-Control": "public, max-age=15, stale-while-revalidate=60" }
+        return Response.json(
+          { updatedAt, sections },
+          {
+            status: 200,
+            headers: {
+              ...publicCorsHeaders(),
+              "Vary": "Accept",
+              "Cache-Control": "public, max-age=15, stale-while-revalidate=60",
+            },
+          }
         );
+      }
+
+      if ((pathname === "/api/markdown" || pathname.startsWith("/api/markdown/")) && request.method === "GET") {
+        const page = pathname === "/api/markdown" ? "home" : pathname.slice("/api/markdown/".length);
+        const { sections } = await loadSectionsMap(env);
+        const md = renderMarkdownPage(page, sections, env.MEDIA_PUBLIC_URL || "");
+        return new Response(md, {
+          status: 200,
+          headers: {
+            ...publicCorsHeaders(),
+            "Content-Type": "text/markdown; charset=utf-8",
+            "Cache-Control": "public, max-age=30, stale-while-revalidate=120",
+          },
+        });
+      }
+
+      if (pathname === "/api/mcp") {
+        if (request.method === "GET") {
+          return Response.json(
+            {
+              protocolVersion: "2025-03-26",
+              serverInfo: { name: "miapaprika-cms-mcp", version: "1.0.0" },
+              capabilities: { tools: {} },
+              tools: MCP_TOOLS,
+            },
+            { status: 200, headers: publicCorsHeaders() }
+          );
+        }
+        if (request.method === "POST") {
+          const msg = await request.json().catch(() => null);
+          const id = msg?.id ?? null;
+          const method = msg?.method;
+          if (!msg || typeof method !== "string") {
+            return Response.json(
+              { jsonrpc: "2.0", id, error: { code: -32600, message: "Invalid JSON-RPC request" } },
+              { status: 400, headers: publicCorsHeaders() }
+            );
+          }
+          if (method === "notifications/initialized") {
+            return new Response(null, { status: 204, headers: publicCorsHeaders() });
+          }
+          let result;
+          if (method === "initialize") {
+            result = {
+              protocolVersion: "2025-03-26",
+              serverInfo: { name: "miapaprika-cms-mcp", version: "1.0.0" },
+              capabilities: { tools: {} },
+            };
+          } else if (method === "ping") {
+            result = {};
+          } else if (method === "tools/list") {
+            result = { tools: MCP_TOOLS };
+          } else if (method === "tools/call") {
+            const toolName = msg.params?.name;
+            const args = msg.params?.arguments || {};
+            const { sections } = await loadSectionsMap(env);
+            const toolOut = executeMcpTool(toolName, args, sections);
+            if (!toolOut) {
+              return Response.json(
+                { jsonrpc: "2.0", id, error: { code: -32601, message: `Unknown tool: ${toolName}` } },
+                { status: 404, headers: publicCorsHeaders() }
+              );
+            }
+            result = {
+              content: [{ type: "text", text: JSON.stringify(toolOut, null, 2) }],
+              isError: false,
+            };
+          } else {
+            return Response.json(
+              { jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } },
+              { status: 404, headers: publicCorsHeaders() }
+            );
+          }
+          return Response.json({ jsonrpc: "2.0", id, result }, { status: 200, headers: publicCorsHeaders() });
+        }
       }
 
       if (pathname === "/api/auth/login" && request.method === "POST") {

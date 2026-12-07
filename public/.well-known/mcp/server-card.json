@@ -1,0 +1,51 @@
+{
+  "serverInfo": {
+    "name": "miapaprika-cms-mcp",
+    "version": "1.0.0",
+    "title": "Mia Paprika Live2D & Illustration Studio MCP"
+  },
+  "protocolVersion": "2025-03-26",
+  "transport": {
+    "type": "streamable-http",
+    "endpoint": "https://miapaprika-cms-api.fede-val9806.workers.dev/api/mcp"
+  },
+  "authentication": {
+    "required": false,
+    "schemes": []
+  },
+  "capabilities": {
+    "tools": true,
+    "resources": true,
+    "webMcpClientTools": [
+      "get_commission_status",
+      "get_commissions_catalog",
+      "estimate_commission_quote",
+      "search_portfolio",
+      "get_terms_summary",
+      "prepare_commission_request"
+    ]
+  },
+  "tools": [
+    {
+      "name": "get_commission_status",
+      "description": "Returns real-time commission availability (Illustrations, Live2D Art, Live2D Rigging), response time, and contact info."
+    },
+    {
+      "name": "estimate_commission_quote",
+      "description": "Calculates USD commission quote for art_only, rig_only, art_and_rig bundle, or illustration plus 10% Wise/USDT discount."
+    },
+    {
+      "name": "search_portfolio",
+      "description": "Searches 51+ commissioned VTuber client models by year or name and returns showcase gallery metadata."
+    },
+    {
+      "name": "get_terms_summary",
+      "description": "Returns Terms & Conditions policies by topic (payment, refund, deadline, revision, rigging, commercial)."
+    }
+  ],
+  "documentation": {
+    "llmsTxt": "https://miapaprikapage.vercel.app/llms.txt",
+    "llmsFullTxt": "https://miapaprikapage.vercel.app/llms-full.txt",
+    "openApi": "https://miapaprikapage.vercel.app/.well-known/openapi.json"
+  }
+}

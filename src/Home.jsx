@@ -77,11 +77,25 @@ function Hero() {
         width={1920}
         height={887}
         fetchPriority="high"
+        decoding="sync"
         className="absolute inset-x-0 top-0 w-full h-[112%] object-cover object-top"
         src={resolveSiteMedia(hero.bgImage || "figma/hero-background.webp")}
+        srcSet={consts.srcSet(hero.bgImage || "figma/hero-background.webp")}
+        sizes="100vw"
       />
       {/* Ambient looping showcase video faded into the background with halftone screen overlay */}
       <div aria-hidden="true" className="hero-video-layer absolute pointer-events-none overflow-hidden">
+        <img
+          alt=""
+          width={1280}
+          height={720}
+          fetchPriority="high"
+          decoding="sync"
+          src={resolveSiteMedia(hero.posterUrl || "videos/showcase-1-poster.webp")}
+          srcSet={consts.srcSet(hero.posterUrl || "videos/showcase-1-poster.webp")}
+          sizes="(max-width: 767px) 100vw, 75vw"
+          className="absolute inset-0 size-full object-cover saturate-[0.85]"
+        />
         <video
           ref={videoRef}
           autoPlay
@@ -89,9 +103,8 @@ function Hero() {
           loop
           playsInline
           preload="none"
-          poster={resolveSiteMedia(hero.posterUrl || "videos/showcase-1-poster.webp")}
           src={videoSrc ?? undefined}
-          className="size-full object-cover saturate-[0.85]"
+          className="relative size-full object-cover saturate-[0.85]"
         />
         <div className="absolute inset-0 bg-[#3a0f15]/25" />
         <div
@@ -106,14 +119,9 @@ function Hero() {
         aria-hidden="true"
         className="absolute inset-0 bg-linear-to-b md:bg-linear-to-r from-[#1a0408]/80 via-[#24060b]/50 to-[#160306]/45 md:to-transparent pointer-events-none"
       />
-      <img
-        alt=""
-        width={1024}
-        height={1024}
-        fetchPriority="low"
-        decoding="async"
-        className="absolute inset-0 size-full object-cover opacity-30 pointer-events-none"
-        src={consts.media("figma/noise-texture.webp")}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 opacity-40 pointer-events-none bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(12,2,4,0.6))]"
       />
 
       <div className="relative z-10 w-full max-w-360 2xl:max-w-420 mx-auto px-5 sm:px-8 lg:px-12 2xl:px-16 py-8 md:py-12">
@@ -242,6 +250,8 @@ function FeatureQuote() {
             loading="lazy"
             className="block w-full h-auto object-contain pointer-events-none drop-shadow-[0_18px_36px_rgba(32,9,12,0.16)]"
             src={consts.media("figma/status-tombstone.webp?v=2")}
+            srcSet={consts.srcSet("figma/status-tombstone.webp?v=2")}
+            sizes="(max-width: 639px) 76vw, (max-width: 1023px) 420px, 640px"
           />
           <div className="flex flex-col gap-1 lg:gap-1.5 items-center justify-center absolute top-[15%] bottom-[38%] left-[28%] right-[30%]">
             <p className="font-cormorant font-medium leading-[1.1] text-[#3f1118] text-[18px] sm:text-[22px] lg:text-[26px] xl:text-[30px] text-center m-0">
