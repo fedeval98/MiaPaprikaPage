@@ -211,16 +211,28 @@ function Gallery() {
   );
 }
 
-function ClientCard({ file, imageUrl, width, height, name, zoom = "h-[400%]", onClick }) {
+function ClientCard({ file, imageUrl, hdUrl, width, height, name, zoom = "h-[400%]", onClick }) {
   const hasCustomX = /\bleft-/u.test(zoom);
   const dims = file ? (CLIENT_DIMENSIONS[file] ?? null) : null;
   const imgW = width || dims?.[0] || 900;
   const imgH = height || dims?.[1] || 1600;
-  const cardSrc = imageUrl
-    ? resolveSiteMedia(imageUrl, "clients")
-    : file
-      ? resolveSiteMedia(file, "clients")
-      : "";
+  const zoomMatch = String(zoom || "").match(/h-\[(\d+)%\]/u);
+  const zoomRatio = zoomMatch ? Number(zoomMatch[1]) / 100 : 4;
+  // Require >=2.25x vertical headroom over the zoomed card height (207px * zoomRatio) so Retina/DPI scaling never blurs wide or cropped portraits.
+  const needsHdCard = imgH < 207 * zoomRatio * 2.25;
+  const cardSrc = needsHdCard
+    ? hdUrl
+      ? resolveSiteMedia(hdUrl, "clients-hd")
+      : file
+        ? resolveSiteMedia(file, "clients-hd")
+        : imageUrl
+          ? resolveSiteMedia(imageUrl, "clients")
+          : ""
+    : imageUrl
+      ? resolveSiteMedia(imageUrl, "clients")
+      : file
+        ? resolveSiteMedia(file, "clients")
+        : "";
   const maskStyle = { maskImage: `url("${consts.media("figma/client-card-mask.svg")}")` };
   return (
     <button

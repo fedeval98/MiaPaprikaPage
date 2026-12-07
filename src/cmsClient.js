@@ -90,7 +90,7 @@ export function formatLocalDateTime(value) {
 }
 
 const WEBP_PRESETS = {
-  clients: { maxWidth: 900, maxHeight: 3600, quality: 0.9 },
+  clients: { maxWidth: 1400, maxHeight: 3600, quality: 0.9 },
   "clients-hd": { maxWidth: 1800, maxHeight: 7200, quality: 0.92 },
   mywork: { maxWidth: 1200, maxHeight: 2400, quality: 0.9 },
   videos: { maxWidth: 1280, maxHeight: 1280, quality: 0.88 },
