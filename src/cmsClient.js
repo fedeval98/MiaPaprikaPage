@@ -91,7 +91,6 @@ export function formatLocalDateTime(value) {
 
 const WEBP_PRESETS = {
   clients: { maxWidth: 1400, maxHeight: 3600, quality: 0.9 },
-  "clients-hd": { maxWidth: 1800, maxHeight: 7200, quality: 0.92 },
   mywork: { maxWidth: 1200, maxHeight: 2400, quality: 0.9 },
   videos: { maxWidth: 1280, maxHeight: 1280, quality: 0.88 },
   hero: { maxWidth: 1920, maxHeight: 1920, quality: 0.9 },
@@ -100,6 +99,7 @@ const WEBP_PRESETS = {
 };
 
 export function resolveWebpPreset(folder = "uploads", filePrefix = "") {
+  if (folder === "clients-hd") return null;
   const prefix = String(filePrefix || "").toLowerCase();
   if (prefix.includes("hero") || prefix.includes("portada")) return WEBP_PRESETS.hero;
   return WEBP_PRESETS[folder] || WEBP_PRESETS.uploads;
@@ -108,10 +108,14 @@ export function resolveWebpPreset(folder = "uploads", filePrefix = "") {
 /**
  * Converts raster image uploads into standardized WebP matching the site's R2 asset parameters
  * (preserving transparency, aspect ratio, high-quality downscaling, and .webp extension).
- * Videos, SVGs, and GIFs are returned untouched.
+ * Videos, SVGs, GIFs, and `clients-hd` / `preserveOriginal` uploads are returned untouched.
  */
-export async function convertImageToSiteWebp(file, targetFilename, { folder = "uploads", filePrefix = "" } = {}) {
-  if (!file || typeof document === "undefined") {
+export async function convertImageToSiteWebp(
+  file,
+  targetFilename,
+  { folder = "uploads", filePrefix = "", preserveOriginal = false } = {}
+) {
+  if (!file || typeof document === "undefined" || preserveOriginal || folder === "clients-hd") {
     return { file, filename: targetFilename, converted: false, width: null, height: null };
   }
   const type = String(file.type || "").toLowerCase();
@@ -122,6 +126,9 @@ export async function convertImageToSiteWebp(file, targetFilename, { folder = "u
   }
 
   const preset = resolveWebpPreset(folder, filePrefix);
+  if (!preset) {
+    return { file, filename: targetFilename, converted: false, width: null, height: null };
+  }
   let bitmap = null;
   let imgEl = null;
   let srcW = 0;

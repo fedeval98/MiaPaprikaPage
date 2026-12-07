@@ -70,10 +70,19 @@ function buildDescriptiveFilename(prefix, originalName) {
   return `${combined.slice(0, 120)}${ext}`;
 }
 
-async function uploadMediaToR2(apiBase, token, file, folder, onProgress, filePrefix = "", onStatus) {
+async function uploadMediaToR2(apiBase, token, file, folder, onProgress, filePrefix = "", onStatus, { preserveOriginal = false } = {}) {
   const descriptiveName = buildDescriptiveFilename(filePrefix, file.name);
-  onStatus?.("Convirtiendo a WebP optimizado...");
-  const prepared = await convertImageToSiteWebp(file, descriptiveName, { folder: folder || "uploads", filePrefix });
+  const keepOriginal = preserveOriginal || folder === "clients-hd";
+  if (!keepOriginal) {
+    onStatus?.("Convirtiendo a WebP optimizado...");
+  } else {
+    onStatus?.("Subiendo en calidad original sin compresión...");
+  }
+  const prepared = await convertImageToSiteWebp(file, descriptiveName, {
+    folder: folder || "uploads",
+    filePrefix,
+    preserveOriginal: keepOriginal,
+  });
   const uploadFile = prepared.file;
   const targetFilename = prepared.filename || descriptiveName;
   onStatus?.("");
@@ -322,6 +331,7 @@ function MediaField({
   accept = "image/*,video/mp4,video/webm,video/quicktime",
   kind = "image",
   hint = "",
+  preserveOriginal = false,
 }) {
   const id = useId();
   const fileId = useId();
@@ -345,8 +355,18 @@ function MediaField({
     setUploadStage("");
     setUploadSummary("");
     setUploadError("");
+    const keepOriginal = preserveOriginal || folder === "clients-hd";
     try {
-      const uploaded = await uploadMediaToR2(apiBase, token, file, folder, setUploadPct, filePrefix || label, setUploadStage);
+      const uploaded = await uploadMediaToR2(
+        apiBase,
+        token,
+        file,
+        folder,
+        setUploadPct,
+        filePrefix || label,
+        setUploadStage,
+        { preserveOriginal: keepOriginal }
+      );
       if (onUploadMeta) {
         onUploadMeta(uploaded);
       } else {
@@ -356,6 +376,9 @@ function MediaField({
         const kb = Math.max(1, Math.round((uploaded.webpBytes || 0) / 1024));
         const origKb = Math.max(1, Math.round((uploaded.originalBytes || 0) / 1024));
         setUploadSummary(`Convertido automáticamente a WebP (${uploaded.width}×${uploaded.height} px · ${kb} KB, antes ${origKb} KB)`);
+      } else if (keepOriginal && String(file.type || "").startsWith("image/")) {
+        const origKb = Math.max(1, Math.round((file.size || 0) / 1024));
+        setUploadSummary(`Subido en formato y calidad original sin compresión (${origKb} KB)`);
       }
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : "No se pudo subir el archivo.");
@@ -1238,6 +1261,8 @@ function PortfolioEditor({ data, onChange, apiBase, token }) {
                 folder="clients-hd"
                 legacyFolder="clients-hd"
                 filePrefix={`client-hd-${client.name || idx + 1}`}
+                preserveOriginal
+                hint="Se sube en su formato y resolución original (por ejemplo PNG sin compresión) para máxima nitidez al hacer zoom."
                 apiBase={apiBase}
                 token={token}
               />

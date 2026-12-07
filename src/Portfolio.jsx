@@ -220,14 +220,10 @@ function ClientCard({ file, imageUrl, hdUrl, width, height, name, zoom = "h-[400
   const zoomRatio = zoomMatch ? Number(zoomMatch[1]) / 100 : 4;
   // Require >=2.25x vertical headroom over the zoomed card height (207px * zoomRatio) so Retina/DPI scaling never blurs wide or cropped portraits.
   const needsHdCard = imgH < 207 * zoomRatio * 2.25;
+  // Keep heavy uncompressed .png masters for the click-to-zoom lightbox instead of loading 25-55 MB thumbnails on cards.
+  const hdCardSrc = hdUrl && !/\.png(?:$|\?)/iu.test(hdUrl) ? resolveSiteMedia(hdUrl, "clients-hd") : "";
   const cardSrc = needsHdCard
-    ? hdUrl
-      ? resolveSiteMedia(hdUrl, "clients-hd")
-      : file
-        ? resolveSiteMedia(file, "clients-hd")
-        : imageUrl
-          ? resolveSiteMedia(imageUrl, "clients")
-          : ""
+    ? hdCardSrc || (file ? resolveSiteMedia(file, "clients-hd") : imageUrl ? resolveSiteMedia(imageUrl, "clients") : "")
     : imageUrl
       ? resolveSiteMedia(imageUrl, "clients")
       : file

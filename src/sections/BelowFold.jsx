@@ -115,6 +115,7 @@ export function ImageLightbox({ items, index, onClose, onNav }) {
   const [activePreset, setActivePreset] = useState("full");
   const [dragging, setDragging] = useState(false);
   const [naturalSize, setNaturalSize] = useState({ w: 0, h: 0 });
+  const [stageSize, setStageSize] = useState({ w: 0, h: 0 });
   const closeBtnRef = useRef(null);
   const previousFocusRef = useRef(null);
   const stageRef = useRef(null);
@@ -135,16 +136,44 @@ export function ImageLightbox({ items, index, onClose, onNav }) {
     };
   }, []);
 
+  useLayoutEffect(() => {
+    const el = stageRef.current;
+    if (!el) return undefined;
+    const syncStage = () => setStageSize({ w: el.clientWidth || 0, h: el.clientHeight || 0 });
+    syncStage();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", syncStage);
+      return () => window.removeEventListener("resize", syncStage);
+    }
+    const observer = new ResizeObserver(syncStage);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [item?.src]);
+
+  useLayoutEffect(() => {
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setNaturalSize({ w: el.naturalWidth, h: el.naturalHeight });
+    } else {
+      setNaturalSize({ w: 0, h: 0 });
+    }
+  }, [item?.src]);
+
+  const maxW = (stageSize.w || 1) * 0.92;
+  const maxH = (stageSize.h || 1) * ((stageSize.w || 0) >= 640 ? 0.8 : 0.76);
+  const fitScale = naturalSize.w > 0 && naturalSize.h > 0 ? Math.min(maxW / naturalSize.w, maxH / naturalSize.h) : 0;
+  const baseW = fitScale > 0 ? naturalSize.w * fitScale : 0;
+  const baseH = fitScale > 0 ? naturalSize.h * fitScale : 0;
+
   const clampPan = (nextPan, nextZoom) => {
-    const imgEl = imgRef.current;
     const stageEl = stageRef.current;
-    if (!imgEl || !stageEl || nextZoom <= 1) return { x: 0, y: 0 };
-    const baseW = imgEl.clientWidth || 1;
-    const baseH = imgEl.clientHeight || 1;
+    if (!stageEl || nextZoom <= 1) return { x: 0, y: 0 };
+    const imgBaseW = baseW || imgRef.current?.clientWidth || 1;
+    const imgBaseH = baseH || imgRef.current?.clientHeight || 1;
     const stageW = stageEl.clientWidth || 1;
     const stageH = stageEl.clientHeight || 1;
-    const maxX = Math.max(0, (baseW * nextZoom - stageW) / 2 + 80);
-    const maxY = Math.max(0, (baseH * nextZoom - stageH) / 2 + 110);
+    const maxX = Math.max(0, (imgBaseW * nextZoom - stageW) / 2 + 80);
+    const maxY = Math.max(0, (imgBaseH * nextZoom - stageH) / 2 + 110);
     return {
       x: Math.max(-maxX, Math.min(maxX, nextPan.x)),
       y: Math.max(-maxY, Math.min(maxY, nextPan.y)),
@@ -158,17 +187,17 @@ export function ImageLightbox({ items, index, onClose, onNav }) {
       setPan({ x: 0, y: 0 });
       return;
     }
-    const baseH = imgRef.current?.clientHeight || 600;
+    const presetBaseH = baseH || imgRef.current?.clientHeight || 600;
     if (preset === "halfbody") {
       const nextZoom = 2;
       setZoom(nextZoom);
-      setPan(clampPan({ x: 0, y: baseH * 0.22 * nextZoom }, nextZoom));
+      setPan(clampPan({ x: 0, y: presetBaseH * 0.22 * nextZoom }, nextZoom));
       return;
     }
     if (preset === "portrait") {
       const nextZoom = 3.5;
       setZoom(nextZoom);
-      setPan(clampPan({ x: 0, y: baseH * 0.34 * nextZoom }, nextZoom));
+      setPan(clampPan({ x: 0, y: presetBaseH * 0.34 * nextZoom }, nextZoom));
       return;
     }
     const nextZoom = preset === "zoom2" ? 2 : 3.2;
@@ -342,22 +371,32 @@ export function ImageLightbox({ items, index, onClose, onNav }) {
         }`}
       >
         <img
+          key={item.src}
           ref={imgRef}
           src={item.src}
           alt={item.alt}
           draggable={false}
+          decoding="sync"
           onLoad={(e) => {
             setNaturalSize({
               w: e.currentTarget.naturalWidth || 0,
               h: e.currentTarget.naturalHeight || 0,
             });
           }}
-          style={{
-            transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
-          }}
-          className={`max-w-[92vw] max-h-[76dvh] sm:max-h-[80dvh] w-auto h-auto object-contain select-none will-change-transform ${
-            dragging ? "" : "transition-transform duration-200 ease-out"
-          }`}
+          style={
+            baseW > 0 && baseH > 0
+              ? {
+                  width: `${baseW * zoom}px`,
+                  height: `${baseH * zoom}px`,
+                  transform: `translate3d(${pan.x}px, ${pan.y}px, 0)`,
+                }
+              : {
+                  transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
+                }
+          }
+          className={`shrink-0 object-contain select-none ${
+            baseW > 0 && baseH > 0 ? "max-w-none max-h-none" : "max-w-[92vw] max-h-[76dvh] sm:max-h-[80dvh] w-auto h-auto"
+          } ${dragging ? "" : "transition-transform duration-200 ease-out"}`}
         />
       </div>
 

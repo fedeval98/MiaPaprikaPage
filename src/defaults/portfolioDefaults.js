@@ -6,9 +6,9 @@ export const DEFAULT_CLIENTS = [
   // 2026
   { file: "caldaira", name: "Caldaira", year: 2026, zoom: "h-[350%] mt-[-22px]" },
   { file: "kibbie", name: "Kibbie", year: 2026, zoom: "h-[380%] mt-[-24px]" },
-  { file: "besarexia-s", name: "Besaxeria", year: 2026 },
+  { file: "besarexia-s", name: "Besaxeria", year: 2026, hdUrl: "clients-hd/besarexia-s.png" },
   { file: "luca-lullaby", name: "LucaLullaby", year: 2026 },
-  { file: "vexoria", name: "Vexoria", year: 2026 },
+  { file: "vexoria", name: "Vexoria", year: 2026, hdUrl: "clients-hd/vexoria.png" },
   // 2025
   { file: "coventryy", name: "Coventryy", year: 2025 },
   { file: "glitchy", name: "Glitchy", year: 2025 },
