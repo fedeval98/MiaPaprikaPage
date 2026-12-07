@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowDown,
   ArrowUp,
@@ -16,17 +16,22 @@ import {
 } from "@phosphor-icons/react";
 import consts from "./Consts";
 import { resolveSiteMedia, useSiteContent } from "./ContentContext";
+import {
+  API_OVERRIDE_KEY,
+  CMS_TABS,
+  TOKEN_STORAGE_KEY,
+  apiFetch,
+  clearStoredDraftState,
+  formatTodayDate,
+  getStoredItem,
+  loadStoredDraftState,
+  publishSectionsBatch,
+  resolveCmsApiBase,
+  saveStoredDraftState,
+  setStoredItem,
+} from "./cmsClient";
 
-const TOKEN_STORAGE_KEY = "miapaprika_cms_token";
-const API_OVERRIDE_KEY = "miapaprika_cms_api_override";
-
-const TABS = [
-  { id: "home", label: "Inicio y Estado" },
-  { id: "commissions", label: "Precios y Comisiones" },
-  { id: "portfolio", label: "Portfolio y Clientes" },
-  { id: "terms", label: "Términos y Condiciones" },
-  { id: "site", label: "Contacto y Redes" },
-];
+const TABS = CMS_TABS;
 
 const SOCIAL_ICON_KEYS = ["twitch", "discord", "twitter", "youtube", "kofi", "vgen", "pixiv", "email"];
 
@@ -42,54 +47,8 @@ const BTN_SECONDARY =
 const BTN_ICON =
   "inline-flex items-center justify-center min-w-11 min-h-11 rounded-md border border-[#5c1a23]/20 bg-white hover:bg-[#f9eff0] text-[#5c1a23] cursor-pointer transition-colors disabled:opacity-35 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5c1a23]";
 
-function formatTodayDate(sep = "-") {
-  const now = new Date();
-  const dd = String(now.getDate()).padStart(2, "0");
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const yyyy = now.getFullYear();
-  return `${dd}${sep}${mm}${sep}${yyyy}`;
-}
-
-function slugify(value, fallback = "item") {
-  const clean = String(value || "")
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/gu, "-")
-    .replace(/^-+|-+$/gu, "");
-  return clean || fallback;
-}
-
-function moveArrayItem(list, index, delta) {
-  const target = index + delta;
-  if (target < 0 || target >= list.length) return list;
-  const copy = [...list];
-  const [moved] = copy.splice(index, 1);
-  copy.splice(target, 0, moved);
-  return copy;
-}
-
 const SINGLE_UPLOAD_THRESHOLD = 20 * 1024 * 1024;
 const MULTIPART_CHUNK_SIZE = 10 * 1024 * 1024; // 10 MiB uniform chunks (>= R2 5 MiB minimum)
-
-async function apiFetch(apiBase, path, { method = "GET", token = "", body, raw = false } = {}) {
-  const headers = {};
-  if (token) headers.Authorization = `Bearer ${token}`;
-  if (raw) {
-    headers["Content-Type"] = "application/octet-stream";
-  } else if (body !== undefined && !(body instanceof FormData)) {
-    headers["Content-Type"] = "application/json";
-  }
-  const res = await fetch(`${apiBase}${path}`, {
-    method,
-    headers,
-    body: raw || body instanceof FormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
-  });
-  const payload = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(payload.error || `Error en la solicitud (${res.status})`);
-  }
-  return payload;
-}
 
 async function uploadMediaToR2(apiBase, token, file, folder, onProgress) {
   if (file.size <= SINGLE_UPLOAD_THRESHOLD) {
@@ -1377,34 +1336,60 @@ function SiteEditor({ data, onChange }) {
   );
 }
 
+function slugify(value, fallback = "item") {
+  const clean = String(value || "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/gu, "-")
+    .replace(/^-+|-+$/gu, "");
+  return clean || fallback;
+}
+
+function moveArrayItem(list, index, delta) {
+  const target = index + delta;
+  if (target < 0 || target >= list.length) return list;
+  const copy = [...list];
+  const [moved] = copy.splice(index, 1);
+  copy.splice(target, 0, moved);
+  return copy;
+}
+
 export default function Admin() {
-  const { sections, source, updatedAt, refreshContent, applyLocalSections } = useSiteContent();
-  const [apiOverride, setApiOverride] = useState(() => {
-    try {
-      return window.sessionStorage.getItem(API_OVERRIDE_KEY) || "";
-    } catch {
-      return "";
-    }
-  });
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { liveSections, source, updatedAt, refreshContent, applyLocalSections, setPreviewSections } = useSiteContent();
+  const [apiOverride, setApiOverride] = useState(() => getStoredItem(API_OVERRIDE_KEY));
   const [showApiInput, setShowApiInput] = useState(false);
-  const apiBase = (apiOverride || consts.cmsApiUrl()).trim().replace(/\/+$/u, "");
+  const apiBase = resolveCmsApiBase(apiOverride);
   const isCloudMode = Boolean(apiBase);
 
-  const [token, setToken] = useState(() => {
-    try {
-      return window.sessionStorage.getItem(TOKEN_STORAGE_KEY) || "";
-    } catch {
-      return "";
-    }
-  });
+  const [token, setToken] = useState(() => getStoredItem(TOKEN_STORAGE_KEY));
   const [authChecked, setAuthChecked] = useState(!isCloudMode);
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
 
-  const [activeTab, setActiveTab] = useState("home");
-  const [draft, setDraft] = useState(() => structuredClone(sections));
-  const [dirtyTabs, setDirtyTabs] = useState({});
+  const [storedInit] = useState(() => loadStoredDraftState());
+  const requestedTab = searchParams.get("tab");
+  const initialTab = TABS.some((t) => t.id === requestedTab)
+    ? requestedTab
+    : TABS.some((t) => t.id === storedInit?.activeTab)
+      ? storedInit.activeTab
+      : "home";
+
+  const [activeTab, setActiveTab] = useState(initialTab);
+  const [draft, setDraft] = useState(() => {
+    const base = structuredClone(liveSections);
+    if (storedInit?.draft) {
+      for (const tab of TABS) {
+        if (storedInit.dirtyTabs?.[tab.id] && storedInit.draft[tab.id]) {
+          base[tab.id] = storedInit.draft[tab.id];
+        }
+      }
+    }
+    return base;
+  });
+  const [dirtyTabs, setDirtyTabs] = useState(() => storedInit?.dirtyTabs || {});
   const [saving, setSaving] = useState(false);
   const [banner, setBanner] = useState(null);
   const [historyItems, setHistoryItems] = useState([]);
@@ -1412,16 +1397,24 @@ export default function Admin() {
   const [historyLoading, setHistoryLoading] = useState(false);
 
   useEffect(() => {
+    setPreviewSections(null);
+  }, [setPreviewSections]);
+
+  useEffect(() => {
     setDraft((prev) => {
       const next = { ...prev };
       for (const tab of TABS) {
         if (!dirtyTabs[tab.id]) {
-          next[tab.id] = structuredClone(sections[tab.id]);
+          next[tab.id] = structuredClone(liveSections[tab.id]);
         }
       }
       return next;
     });
-  }, [sections, dirtyTabs]);
+  }, [liveSections, dirtyTabs]);
+
+  useEffect(() => {
+    saveStoredDraftState({ draft, dirtyTabs, activeTab });
+  }, [draft, dirtyTabs, activeTab]);
 
   useEffect(() => {
     if (!isCloudMode) {
@@ -1440,11 +1433,7 @@ export default function Admin() {
       .catch(() => {
         if (!cancelled) {
           setToken("");
-          try {
-            window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-          } catch {
-            // ignore storage block
-          }
+          setStoredItem(TOKEN_STORAGE_KEY, "");
           setAuthChecked(true);
         }
       });
@@ -1456,12 +1445,7 @@ export default function Admin() {
   const handleApiOverrideSave = (val) => {
     const cleaned = val.trim().replace(/\/+$/u, "");
     setApiOverride(cleaned);
-    try {
-      if (cleaned) window.sessionStorage.setItem(API_OVERRIDE_KEY, cleaned);
-      else window.sessionStorage.removeItem(API_OVERRIDE_KEY);
-    } catch {
-      // ignore storage block
-    }
+    setStoredItem(API_OVERRIDE_KEY, cleaned);
   };
 
   const handleLogin = async (e) => {
@@ -1476,11 +1460,7 @@ export default function Admin() {
       });
       setToken(data.token);
       setPassword("");
-      try {
-        window.sessionStorage.setItem(TOKEN_STORAGE_KEY, data.token);
-      } catch {
-        // ignore storage block
-      }
+      setStoredItem(TOKEN_STORAGE_KEY, data.token);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : "Contraseña incorrecta.");
     } finally {
@@ -1490,11 +1470,17 @@ export default function Admin() {
 
   const handleLogout = () => {
     setToken("");
-    try {
-      window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-    } catch {
-      // ignore storage block
-    }
+    setStoredItem(TOKEN_STORAGE_KEY, "");
+    clearStoredDraftState();
+    setPreviewSections(null);
+    navigate("/", { replace: true });
+  };
+
+  const handleOpenPreview = () => {
+    saveStoredDraftState({ draft, dirtyTabs, activeTab });
+    setPreviewSections(draft);
+    const previewPage = TABS.find((t) => t.id === activeTab)?.previewPage || "home";
+    navigate(`/admin/preview?page=${previewPage}`);
   };
 
   const updateTabDraft = (tabId, nextValue) => {
@@ -1502,74 +1488,29 @@ export default function Admin() {
     setDirtyTabs((prev) => ({ ...prev, [tabId]: true }));
   };
 
-  const buildWithAutoDates = (sourceDraft, targetSectionId) => {
-    const nextDraft = structuredClone(sourceDraft);
-    const autoHeroDate = `Page updated ${formatTodayDate("-")}`;
-    const autoPriceDate = `Last price update ${formatTodayDate("/")}`;
-
-    const heroUpdatedChanged = nextDraft.home?.hero?.updatedLabel !== autoHeroDate;
-    nextDraft.home = {
-      ...nextDraft.home,
-      hero: {
-        ...nextDraft.home?.hero,
-        updatedLabel: autoHeroDate,
-      },
-    };
-
-    if (targetSectionId === "commissions" && nextDraft.commissions?.modelsSection?.models?.content) {
-      nextDraft.commissions = {
-        ...nextDraft.commissions,
-        modelsSection: {
-          ...nextDraft.commissions.modelsSection,
-          models: {
-            ...nextDraft.commissions.modelsSection.models,
-            content: nextDraft.commissions.modelsSection.models.content.map((pkg) => ({
-              ...pkg,
-              priceUpdated: autoPriceDate,
-            })),
-          },
-        },
-      };
-    }
-
-    return { nextDraft, heroUpdatedChanged, autoHeroDate };
-  };
-
   const handleSaveSection = async (sectionId = activeTab) => {
     setSaving(true);
     setBanner(null);
     const activeLabel = TABS.find((t) => t.id === sectionId)?.label || sectionId;
-    const { nextDraft, heroUpdatedChanged, autoHeroDate } = buildWithAutoDates(draft, sectionId);
 
     try {
       if (isCloudMode && token) {
-        const res = await apiFetch(apiBase, `/api/admin/content/${sectionId}`, {
-          method: "PUT",
-          token,
-          body: { data: nextDraft[sectionId] },
-        });
-        if (sectionId !== "home" && heroUpdatedChanged) {
-          await apiFetch(apiBase, "/api/admin/content/home", {
-            method: "PUT",
-            token,
-            body: { data: nextDraft.home },
-          });
-        }
-        setDraft(nextDraft);
-        applyLocalSections(nextDraft);
+        const res = await publishSectionsBatch(apiBase, token, draft, [sectionId]);
+        setDraft(res.nextDraft);
+        applyLocalSections(res.nextDraft);
         setDirtyTabs((prev) => ({ ...prev, [sectionId]: false }));
+        saveStoredDraftState({ draft: res.nextDraft, dirtyTabs: { ...dirtyTabs, [sectionId]: false }, activeTab });
         setBanner({
           type: "success",
-          text: `Cambios guardados en "${activeLabel}" (${autoHeroDate} · ${res.updatedAt || "ahora"}).`,
+          text: `Cambios guardados en "${activeLabel}" (${res.autoHeroDate} · ${res.updatedAt || "ahora"}).`,
         });
         await refreshContent();
       } else {
-        setDraft(nextDraft);
-        applyLocalSections(nextDraft);
+        applyLocalSections(draft);
         setDirtyTabs((prev) => ({ ...prev, [sectionId]: false }));
         setBanner({
           type: "success",
-          text: `Vista previa actualizada para "${activeLabel}" (${autoHeroDate}).`,
+          text: `Vista previa actualizada para "${activeLabel}".`,
         });
       }
     } catch (err) {
@@ -1585,15 +1526,16 @@ export default function Admin() {
     setBanner(null);
     try {
       const defaults = consts.defaultCmsSections();
-      const { nextDraft } = buildWithAutoDates(defaults, "commissions");
-      await apiFetch(apiBase, "/api/admin/content", {
-        method: "PUT",
+      const res = await publishSectionsBatch(
+        apiBase,
         token,
-        body: { sections: nextDraft },
-      });
-      setDraft(nextDraft);
-      applyLocalSections(nextDraft);
+        defaults,
+        TABS.map((t) => t.id)
+      );
+      setDraft(res.nextDraft);
+      applyLocalSections(res.nextDraft);
       setDirtyTabs({});
+      saveStoredDraftState({ draft: res.nextDraft, dirtyTabs: {}, activeTab });
       setBanner({ type: "success", text: "Todo el contenido original fue restaurado y guardado en la nube." });
       await refreshContent();
     } catch (err) {
@@ -1648,12 +1590,15 @@ export default function Admin() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-1.5 min-h-11 px-3 rounded-md bg-white/10 hover:bg-white/20 text-[#efe8e9] font-raleway font-semibold text-[12.5px] no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc]"
-            >
-              <Eye size={15} /> Ver página
-            </Link>
+            {(!isCloudMode || token) && (
+              <button
+                type="button"
+                onClick={handleOpenPreview}
+                className="inline-flex items-center gap-1.5 min-h-11 px-3 rounded-md bg-white/15 hover:bg-white/25 text-[#efe8e9] font-raleway font-semibold text-[12.5px] border border-[#efe8e9]/20 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc]"
+              >
+                <Eye size={15} /> Vista previa
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowApiInput((s) => !s)}

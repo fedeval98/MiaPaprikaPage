@@ -10,8 +10,10 @@
   - Creado `SiteContentProvider` + `useSiteContent()` que consume `${VITE_CMS_API_URL}/api/content` al cargar el sitio en Vercel haciendo deep-merge sobre `consts.defaultCmsSections()` para cero pantalla en blanco ni regresiones si la API no está configurada o tarda en responder.
 - **Todas las secciones conectadas al CMS (`src/Home.jsx`, `src/Commissions.jsx`, `src/Portfolio.jsx`, `src/Terms.jsx`, `src/shared.jsx`, `src/App.jsx`)**:
   - Hero, Estado de Comisiones, Testimonios, My Work, precios y tiers de VTuber Models / Illustrations, galería y clientes de Portfolio, Términos y Condiciones, enlaces sociales, correo de contacto y footer ahora leen del contenido vivo sin romper sus diseños ni animaciones originales.
-- **Panel visual `/admin` (`src/Admin.jsx`)**:
-  - Ruta lazy `/admin` (0 KB extra para visitantes normales) para editar en vivo textos, precios, tiers, add-ons, clientes por año, redes, estado abierto/cerrado, términos y subir arte/videos directos a R2, además de **Historial / Restaurar** y modo **Live Preview local** cuando aún no se definió `VITE_CMS_API_URL`.
+- **Panel visual `/admin` y vista previa `/admin/preview` (`src/Admin.jsx`, `src/AdminPreview.jsx`, `src/cmsClient.js`, `src/ContentContext.jsx`, `src/App.jsx`)**:
+  - Rutas lazy `/admin` y `/admin/preview` (0 KB extra para visitantes normales) en español claro sin tecnicismos para editar textos, precios, tiers, add-ons, clientes por año, redes, estado abierto/cerrado, términos y subir arte/videos directos a R2.
+  - Fechas automáticas al guardar (`Page updated DD-MM-YYYY` en portada y `Last price update DD/MM/YYYY` en comisiones).
+  - Vista previa interactiva antes de publicar en `/admin/preview` accesible desde **Vista previa** (botón con ícono de ojo), con cambio entre Inicio/Comisiones/Portfolio/Términos y publicación directa sin perder cambios pendientes, más **Cerrar sesión** redirigiendo al inicio (`/`).
 
 ---
 

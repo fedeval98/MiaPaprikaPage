@@ -8,6 +8,7 @@ const Commissions = lazy(() => import("./Commissions.jsx"));
 const Portfolio = lazy(() => import("./Portfolio.jsx"));
 const Terms = lazy(() => import("./Terms.jsx"));
 const Admin = lazy(() => import("./Admin.jsx"));
+const AdminPreview = lazy(() => import("./AdminPreview.jsx"));
 
 export default function App() {
   useEffect(() => {
@@ -37,6 +38,7 @@ export default function App() {
             <Route path="/portfolio" element={<Portfolio />} />
             <Route path="/terms" element={<Terms />} />
             <Route path="/admin" element={<Admin />} />
+            <Route path="/admin/preview" element={<AdminPreview />} />
           </Routes>
         </Suspense>
       </BrowserRouter>

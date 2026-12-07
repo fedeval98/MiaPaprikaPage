@@ -24,33 +24,41 @@ export function resolveSiteMedia(value, legacyFolder = "") {
 }
 
 const DEFAULT_SECTIONS = consts.defaultCmsSections();
+
+function mergeWithDefaults(candidate, fallback) {
+  const defaults = consts.defaultCmsSections();
+  const prev = fallback || defaults;
+  return {
+    site: deepMerge(defaults.site, candidate.site ?? prev.site),
+    home: deepMerge(defaults.home, candidate.home ?? prev.home),
+    commissions: deepMerge(defaults.commissions, candidate.commissions ?? prev.commissions),
+    portfolio: deepMerge(defaults.portfolio, candidate.portfolio ?? prev.portfolio),
+    terms: deepMerge(defaults.terms, candidate.terms ?? prev.terms),
+  };
+}
+
 const SiteContentContext = createContext({
   sections: DEFAULT_SECTIONS,
+  liveSections: DEFAULT_SECTIONS,
+  previewActive: false,
   source: "default",
   loading: false,
   updatedAt: null,
   refreshContent: async () => {},
   applyLocalSections: () => {},
+  setPreviewSections: () => {},
 });
 
 export function SiteContentProvider({ children }) {
   const [sections, setSections] = useState(DEFAULT_SECTIONS);
+  const [previewSections, setPreviewSectionsState] = useState(null);
   const [source, setSource] = useState("default");
   const [loading, setLoading] = useState(() => Boolean(consts.cmsApiUrl()));
   const [updatedAt, setUpdatedAt] = useState(null);
 
   const applyServerSections = useCallback((remoteSections, remoteUpdatedAt = null) => {
     if (!isPlainObject(remoteSections)) return;
-    setSections((prev) => {
-      const defaults = consts.defaultCmsSections();
-      return {
-        site: deepMerge(defaults.site, remoteSections.site ?? prev.site),
-        home: deepMerge(defaults.home, remoteSections.home ?? prev.home),
-        commissions: deepMerge(defaults.commissions, remoteSections.commissions ?? prev.commissions),
-        portfolio: deepMerge(defaults.portfolio, remoteSections.portfolio ?? prev.portfolio),
-        terms: deepMerge(defaults.terms, remoteSections.terms ?? prev.terms),
-      };
-    });
+    setSections((prev) => mergeWithDefaults(remoteSections, prev));
     setSource("api");
     if (remoteUpdatedAt) setUpdatedAt(remoteUpdatedAt);
   }, []);
@@ -80,16 +88,27 @@ export function SiteContentProvider({ children }) {
     applyServerSections(nextSections, new Date().toISOString());
   }, [applyServerSections]);
 
+  const setPreviewSections = useCallback((nextSections) => {
+    if (!nextSections || !isPlainObject(nextSections)) {
+      setPreviewSectionsState(null);
+      return;
+    }
+    setPreviewSectionsState(mergeWithDefaults(nextSections, DEFAULT_SECTIONS));
+  }, []);
+
   const value = useMemo(
     () => ({
-      sections,
+      sections: previewSections ?? sections,
+      liveSections: sections,
+      previewActive: Boolean(previewSections),
       source,
       loading,
       updatedAt,
       refreshContent,
       applyLocalSections,
+      setPreviewSections,
     }),
-    [sections, source, loading, updatedAt, refreshContent, applyLocalSections]
+    [sections, previewSections, source, loading, updatedAt, refreshContent, applyLocalSections, setPreviewSections]
   );
 
   return <SiteContentContext.Provider value={value}>{children}</SiteContentContext.Provider>;
