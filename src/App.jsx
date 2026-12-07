@@ -2,10 +2,12 @@ import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Home from "./Home.jsx";
 import ScrollToTop from "./ScrollToTop.jsx";
+import { SiteContentProvider } from "./ContentContext.jsx";
 
 const Commissions = lazy(() => import("./Commissions.jsx"));
 const Portfolio = lazy(() => import("./Portfolio.jsx"));
 const Terms = lazy(() => import("./Terms.jsx"));
+const Admin = lazy(() => import("./Admin.jsx"));
 
 export default function App() {
   useEffect(() => {
@@ -25,16 +27,19 @@ export default function App() {
   }, []);
 
   return (
-    <BrowserRouter>
-      <ScrollToTop />
-      <Suspense fallback={<div className="min-h-screen bg-[#0d0d0d]" />}>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/commissions" element={<Commissions />} />
-          <Route path="/portfolio" element={<Portfolio />} />
-          <Route path="/terms" element={<Terms />} />
-        </Routes>
-      </Suspense>
-    </BrowserRouter>
+    <SiteContentProvider>
+      <BrowserRouter>
+        <ScrollToTop />
+        <Suspense fallback={<div className="min-h-screen bg-[#0d0d0d]" />}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/commissions" element={<Commissions />} />
+            <Route path="/portfolio" element={<Portfolio />} />
+            <Route path="/terms" element={<Terms />} />
+            <Route path="/admin" element={<Admin />} />
+          </Routes>
+        </Suspense>
+      </BrowserRouter>
+    </SiteContentProvider>
   );
 }

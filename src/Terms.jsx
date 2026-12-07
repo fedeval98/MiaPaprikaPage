@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CaretDown } from "@phosphor-icons/react";
 import { Navigation, ContactCTA, Footer } from "./shared.jsx";
+import { useSiteContent } from "./ContentContext.jsx";
 import { consts } from "./Consts.js";
 
 function renderInline(text, keyPrefix = "") {
@@ -129,8 +130,10 @@ function TableOfContents({ sections, activeId }) {
 }
 
 export default function Terms() {
-  const sections = consts.terms();
-  const [activeId, setActiveId] = useState(sections[0].id);
+  const { sections: siteSections } = useSiteContent();
+  const termsData = siteSections.terms;
+  const sections = termsData.sections;
+  const [activeId, setActiveId] = useState(sections[0]?.id ?? "");
   const sectionRefs = useRef({});
 
   useEffect(() => {
@@ -143,7 +146,7 @@ export default function Terms() {
     );
     Object.values(sectionRefs.current).forEach((el) => el && observer.observe(el));
     return () => observer.disconnect();
-  }, []);
+  }, [sections]);
 
   return (
     <div className="relative">
@@ -177,10 +180,10 @@ export default function Terms() {
           <div className="relative z-10 w-full max-w-360 mx-auto px-5 sm:px-8 lg:px-12 py-10 md:py-14 flex flex-col items-center text-center">
             <div className="flex flex-col items-center gap-4 md:gap-5 w-full max-w-2xl lg:max-w-3xl text-[#efe8e9]">
               <p className="font-raleway uppercase tracking-[0.22em] text-[#efe8e9]/75 text-[11px] sm:text-[12px] m-0">
-                Commission Guidelines &amp; Policy
+                {termsData.eyebrow}
               </p>
               <h1 className="font-cormorant font-normal leading-[1.08] text-[42px] sm:text-[52px] md:text-[60px] lg:text-[70px] 2xl:text-[78px] m-0 text-balance drop-shadow-[0_4px_18px_rgba(0,0,0,0.45)]">
-                Terms and Conditions
+                {termsData.title}
               </h1>
               <TermsOrnament />
 
@@ -189,7 +192,7 @@ export default function Terms() {
                   Important Disclaimer
                 </p>
                 <p className="font-raleway leading-[1.6] text-[#efe8e9]/95 text-[14.5px] sm:text-[16px] md:text-[17px] m-0">
-                  By commissioning me, you automatically agree to the terms outlined below. Please read everything carefully. If you do not agree with these conditions, I reserve the right to decline your commission. Any form of harassment or pressure—such as persistent DMs, inappropriate comments, or attempts to bargain for a spot—will result in immediate refusal and may lead to blacklisting.
+                  {termsData.subtitle}
                 </p>
               </div>
 

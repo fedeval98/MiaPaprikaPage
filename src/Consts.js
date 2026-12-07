@@ -1,5 +1,9 @@
 const MEDIA_BASE_URL = (import.meta.env.VITE_MEDIA_URL ?? "").replace(/\/+$/u, "");
+const CMS_API_URL = (import.meta.env.VITE_CMS_API_URL ?? "").trim().replace(/\/+$/u, "");
+
 const mediaUrl = (key) => {
+  if (!key) return "";
+  if (/^(https?:)?\/\//u.test(key) || key.startsWith("/")) return key;
   const cleanKey = key.replace(/^\/+/u, "");
   return MEDIA_BASE_URL ? `${MEDIA_BASE_URL}/${cleanKey}` : `/${cleanKey}`;
 };
@@ -662,6 +666,102 @@ export const consts = {
   /** Returns Terms & Conditions sections. */
   terms() {
     return TERMS_SECTIONS;
+  },
+
+  /** Returns configured Cloudflare Worker CMS API base URL (empty string when static-only). */
+  cmsApiUrl() {
+    return CMS_API_URL;
+  },
+
+  /** Returns clean deep-cloned default sections matching the Cloudflare Worker D1 schema. */
+  defaultCmsSections() {
+    return {
+      site: {
+        brandName: "Mia Paprika",
+        footerCopy: "© 2026 Mia Paprika",
+        contactEmail: CONTACT_EMAIL,
+        commissionTypes: structuredClone(COMMISSION_TYPES),
+        socials: structuredClone(SOCIALS),
+        contactSection: {
+          title: "Contact Me!",
+          descriptionHelp:
+            "Share a short summary of your project: what do you need, what are you envisioning, what is your deadline and your future plans - are you planning to add anything to your model like extra outfits or expressions?",
+          referencesHelp:
+            "If you're requesting rigging or animation, please include your PSD file. For art, If you don't have any references yet, that's totally fine! Just try to describe your idea in as much detail as you can.",
+        },
+      },
+      home: {
+        hero: {
+          eyebrow: "Live2D Artist & Character Illustrator",
+          title: "Mia Paprika",
+          bio: "I'm an artist who specialize in character design, live2D models and illustrations.",
+          bioHighlight: "English / Spanish = OK!",
+          primaryCtaLabel: "View Commissions",
+          secondaryCtaLabel: "Explore Portfolio",
+          updatedLabel: "Page updated 25-11-2026",
+          bgImage: "figma/hero-background.webp",
+          videoUrl: "videos/showcase-1.mp4",
+          posterUrl: "videos/showcase-1-poster.webp",
+        },
+        status: {
+          items: structuredClone(COMMISSION_STATUS),
+          badgeOpen: "Commissions Open",
+          badgeClosed: "Waitlist & Form Status",
+          headingOpen: "Commission Applications — Currently Open",
+          headingClosed: "Commission Applications — Currently Closed",
+          description:
+            "Commission requests will be accepted strictly through the following form. If the form is closed, you're still welcome to reach out via DM to ask about pricing or future availability—don't hesitate to ask!",
+          responseTime: "Response time is usually within 1–2 days.",
+          tombstoneTitle: "Status",
+        },
+        reviews: {
+          eyebrow: "Client Testimonials",
+          title: "Community Reviews",
+          items: structuredClone(REVIEWS),
+        },
+        myWork: {
+          eyebrow: "Selected Artwork",
+          title: "My Work",
+          portraits: structuredClone(MY_WORK.portraits),
+          landscapes: structuredClone(MY_WORK.landscapes),
+        },
+      },
+      commissions: {
+        modelsSection: {
+          eyebrow: "Live2D Artwork & Rigging",
+          title: "Vtuber Models",
+          showcaseImage: "figma/comm-mia-full.webp",
+          models: structuredClone(PRICING.models),
+        },
+        illustrationsSection: {
+          eyebrow: "Character & Scene Artwork",
+          title: "Illustrations",
+          sampleImage: "figma/comm-reward4.webp",
+          illustrations: structuredClone(PRICING.illustrations),
+        },
+      },
+      portfolio: {
+        gallerySection: {
+          eyebrow: "Live2D Showcase & Featured Art",
+          title: "Portfolio",
+          slides: PORTFOLIO_GALLERY.map((item) => ({ ...item })),
+        },
+        clientsSection: {
+          eyebrowPrefix: "Commission Archive",
+          title: "Clients",
+          subtitle: "Select any portrait to inspect the full-resolution character sheet.",
+          defaultOpenYears: [2026, 2025],
+          clients: structuredClone(CLIENTS),
+        },
+      },
+      terms: {
+        eyebrow: "Commission Guidelines & Policy",
+        title: "Terms and Conditions",
+        subtitle:
+          "By commissioning me, you automatically agree to the terms outlined below. Please read everything carefully. If you do not agree with these conditions, I reserve the right to decline your commission. Any form of harassment or pressure—such as persistent DMs, inappropriate comments, or attempts to bargain for a spot—will result in immediate refusal and may lead to blacklisting.",
+        sections: structuredClone(TERMS_SECTIONS),
+      },
+    };
   },
 };
 

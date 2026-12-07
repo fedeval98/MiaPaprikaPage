@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Navigation, ButtonPrimary, MyWork, ContactCTA, Footer, SocialLinks, CommunityReviews, SectionDots } from "./shared.jsx";
+import { useSiteContent, resolveSiteMedia } from "./ContentContext.jsx";
 import { consts } from "./Consts.js";
 
 function Hero() {
+  const { sections } = useSiteContent();
+  const hero = sections.home.hero;
+  const videoKey = hero.videoUrl || "videos/showcase-1.mp4";
   const [videoSrc, setVideoSrc] = useState(null);
   const videoRef = useRef(null);
 
   useEffect(() => {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (navigator.connection?.saveData || reducedMotion.matches) return;
-    const start = () => setVideoSrc(consts.media("videos/showcase-1.mp4"));
+    const start = () => setVideoSrc(resolveSiteMedia(videoKey));
 
     const onMotionChange = (e) => {
       if (e.matches) videoRef.current?.pause();
@@ -55,7 +59,7 @@ function Hero() {
       window.removeEventListener("load", onLoad);
       cancelIdle();
     };
-  }, []);
+  }, [videoKey]);
 
   useEffect(() => {
     if (videoSrc) {
@@ -74,7 +78,7 @@ function Hero() {
         height={887}
         fetchPriority="high"
         className="absolute inset-x-0 top-0 w-full h-[112%] object-cover object-top"
-        src={consts.media("figma/hero-background.webp")}
+        src={resolveSiteMedia(hero.bgImage || "figma/hero-background.webp")}
       />
       {/* Ambient looping showcase video faded into the background with halftone screen overlay */}
       <div aria-hidden="true" className="hero-video-layer absolute pointer-events-none overflow-hidden">
@@ -85,7 +89,7 @@ function Hero() {
           loop
           playsInline
           preload="none"
-          poster={consts.media("videos/showcase-1-poster.webp")}
+          poster={resolveSiteMedia(hero.posterUrl || "videos/showcase-1-poster.webp")}
           src={videoSrc ?? undefined}
           className="size-full object-cover saturate-[0.85]"
         />
@@ -115,10 +119,10 @@ function Hero() {
       <div className="relative z-10 w-full max-w-360 2xl:max-w-420 mx-auto px-5 sm:px-8 lg:px-12 2xl:px-16 py-8 md:py-12">
         <div className="flex flex-col gap-3.5 sm:gap-4 items-center text-center md:items-start md:text-left w-full md:w-[56%] lg:max-w-146 2xl:max-w-168">
           <p className="font-raleway uppercase tracking-[0.22em] text-[#efe8e9]/75 text-[10.5px] sm:text-[11px] m-0">
-            Live2D Artist &amp; Character Illustrator
+            {hero.eyebrow}
           </p>
           <h1 className="font-cormorant font-normal leading-[1.04] text-[#efe8e9] text-[48px] sm:text-[58px] lg:text-[68px] 2xl:text-[80px] m-0 drop-shadow-[0_6px_22px_rgba(0,0,0,0.45)]">
-            Mia Paprika
+            {hero.title}
           </h1>
           <div aria-hidden="true" className="flex items-center gap-3 w-36">
             <span className="h-px flex-1 bg-[#efe8e9]/40" />
@@ -127,8 +131,10 @@ function Hero() {
           </div>
 
           <p className="font-raleway leading-[1.5] w-full max-w-lg text-[#efe8e9]/92 text-[16px] sm:text-[18px] 2xl:text-[20px] m-0">
-            I&apos;m an artist who specialize in character design, live2D models and illustrations.{" "}
-            <span className="inline-block font-semibold text-[#9be0ff]">English / Spanish = OK!</span>
+            {hero.bio}{" "}
+            {hero.bioHighlight && (
+              <span className="inline-block font-semibold text-[#9be0ff]">{hero.bioHighlight}</span>
+            )}
           </p>
 
           <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-1">
@@ -136,13 +142,13 @@ function Hero() {
               to="/commissions"
               className="inline-flex items-center justify-center h-11 px-6 rounded-[5px] bg-[#efe8e9] hover:bg-white text-[#5c1a23] font-raleway font-semibold text-[15.5px] no-underline transition-colors shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc]"
             >
-              View Commissions
+              {hero.primaryCtaLabel}
             </Link>
             <Link
               to="/portfolio"
               className="inline-flex items-center justify-center h-11 px-6 rounded-[5px] border border-[#efe8e9]/40 bg-[#1a0508]/55 hover:bg-[#efe8e9]/15 backdrop-blur-xs text-[#efe8e9] font-raleway font-medium text-[15.5px] no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc]"
             >
-              Explore Portfolio
+              {hero.secondaryCtaLabel}
             </Link>
           </div>
 
@@ -152,7 +158,7 @@ function Hero() {
               className="sm:justify-center md:justify-start rounded-2xl sm:rounded-full bg-[#1a0508]/55 backdrop-blur-xs border border-[#efe8e9]/15 px-3 py-1 sm:px-2.5 sm:py-0.5"
             />
             <p className="font-raleway leading-[1.2] text-[#efe8e9]/70 text-[12px] m-0">
-              Page updated 25-11-2026
+              {hero.updatedLabel}
             </p>
           </div>
         </div>
@@ -178,7 +184,9 @@ function StatusOrnament() {
 }
 
 function FeatureQuote() {
-  const statusItems = consts.status();
+  const { sections } = useSiteContent();
+  const status = sections.home.status;
+  const statusItems = status.items;
   const anyOpen = statusItems.some((item) => item.open);
 
   return (
@@ -203,24 +211,20 @@ function FeatureQuote() {
               className={`size-2 rounded-full ${anyOpen ? "bg-[#11552b]" : "bg-[#520d14]"}`}
             />
             <span className="font-raleway uppercase tracking-[0.16em] text-[#45141a] text-[10.5px] font-semibold">
-              {anyOpen ? "Commissions Open" : "Waitlist & Form Status"}
+              {anyOpen ? status.badgeOpen : status.badgeClosed}
             </span>
           </div>
 
           <h2 className="font-cormorant font-normal text-balance leading-[1.06] text-[#3a1016] text-[28px] sm:text-[34px] lg:text-[40px] xl:text-[46px] w-full m-0">
-            {anyOpen ? "Commission Applications — Currently Open" : "Commission Applications — Currently Closed"}
+            {anyOpen ? status.headingOpen : status.headingClosed}
           </h2>
 
           <StatusOrnament />
 
           <div className="w-full rounded-2xl bg-white/85 backdrop-blur-sm border border-[#5c1a23]/15 p-4 sm:p-5 shadow-[0_10px_30px_rgba(32,9,12,0.06)] flex flex-col gap-3 items-center md:items-start">
             <div className="font-raleway leading-[1.45] text-[#2b1719] text-[13.5px] sm:text-[14.5px] lg:text-[15.5px] w-full">
-              <p className="m-0">
-                Commission requests will be accepted strictly through the following form. If the form is closed, you&apos;re still welcome to reach out via DM to ask about pricing or future availability—don&apos;t hesitate to ask!
-              </p>
-              <p className="m-0 mt-2 font-medium text-[#5c1a23]">
-                Response time is usually within 1–2 days.
-              </p>
+              <p className="m-0">{status.description}</p>
+              <p className="m-0 mt-2 font-medium text-[#5c1a23]">{status.responseTime}</p>
             </div>
             <ButtonPrimary
               label="Contact"
@@ -241,7 +245,7 @@ function FeatureQuote() {
           />
           <div className="flex flex-col gap-1 lg:gap-1.5 items-center justify-center absolute top-[15%] bottom-[38%] left-[28%] right-[30%]">
             <p className="font-cormorant font-medium leading-[1.1] text-[#3f1118] text-[18px] sm:text-[22px] lg:text-[26px] xl:text-[30px] text-center m-0">
-              Status
+              {status.tombstoneTitle}
             </p>
             <div
               aria-hidden="true"
@@ -270,10 +274,16 @@ function FeatureQuote() {
 }
 
 export default function Home() {
+  const { sections } = useSiteContent();
+  const hasReviews = (sections.home.reviews.items?.length ?? 0) > 0;
+  const homeSections = hasReviews
+    ? consts.sections().home
+    : consts.sections("home");
+
   return (
     <div className="relative">
       <Navigation />
-      <SectionDots sections={consts.sections("home")} />
+      <SectionDots sections={homeSections} />
       <main id="main-content">
         <Hero />
         <FeatureQuote />

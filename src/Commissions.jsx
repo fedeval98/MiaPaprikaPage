@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CaretDown, MagnifyingGlassPlus, Minus, Plus } from "@phosphor-icons/react";
 import { Navigation, GroupedTabs, ButtonPrimary, MyWork, ContactCTA, Footer, SectionDots, ImageLightbox } from "./shared.jsx";
+import { useSiteContent, resolveSiteMedia } from "./ContentContext.jsx";
 import { consts } from "./Consts.js";
 
 const formatUsd = (amount) => `$${amount.toLocaleString("en-US")} USD`;
@@ -413,9 +414,11 @@ function toggleSetValue(setter, id) {
 }
 
 function VtuberModels({ onSelectContact }) {
+  const { sections } = useSiteContent();
+  const modelsSection = sections.commissions.modelsSection;
   const [tab, setTab] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const modelTabs = consts.prices("models");
+  const modelTabs = modelsSection.models;
   const artEntry = modelTabs.content[0];
   const rigEntry = modelTabs.content[1];
   const bundleEntry = modelTabs.content[2];
@@ -428,7 +431,9 @@ function VtuberModels({ onSelectContact }) {
   const [rigAddons, setRigAddons] = useState(() => new Set());
   const [bundleAddons, setBundleAddons] = useState(() => new Set());
   const active = modelTabs.content[tab];
-  const showcaseArt = consts.media("figma/comm-mia-full.webp");
+  const activeBodyType = tab === 0 ? artBodyType : tab === 1 ? rigBodyType : bundleBodyType;
+  const isHalfbody = activeBodyType === "halfbody";
+  const showcaseArt = resolveSiteMedia(modelsSection.showcaseImage || "figma/comm-mia-full.webp");
 
   const handleModelContact = () => {
     if (!onSelectContact) return;
@@ -558,10 +563,10 @@ function VtuberModels({ onSelectContact }) {
         <div className="flex flex-col gap-2.5 md:gap-3 items-center text-center md:items-start md:text-left w-full md:w-[56%] lg:max-w-162 2xl:max-w-178">
           <header className="flex flex-col gap-1 items-center md:items-start w-full">
             <p className="font-raleway uppercase tracking-[0.2em] text-[#5c1a23]/80 text-[10.5px] sm:text-[11px] m-0">
-              Live2D Artwork &amp; Rigging
+              {modelsSection.eyebrow}
             </p>
             <h1 className="font-cormorant font-normal leading-[1.05] text-[#20090c] text-[36px] sm:text-[40px] lg:text-[44px] 2xl:text-[54px] m-0">
-              Vtuber Models
+              {modelsSection.title}
             </h1>
             <div aria-hidden="true" className="flex items-center gap-3 w-32 mt-0.5">
               <span className="h-px flex-1 bg-[#5c1a23]/40" />
@@ -630,16 +635,30 @@ function VtuberModels({ onSelectContact }) {
           <button
             type="button"
             onClick={() => setLightboxOpen(true)}
-            aria-label="Inspect Mia Paprika Live2D model artwork in full view"
+            aria-label={`Inspect Mia Paprika Live2D model artwork in full view (${isHalfbody ? "Halfbody preview" : "Fullbody view"})`}
             className="group relative h-80 sm:h-92 md:h-[min(calc(100dvh-165px),540px)] w-full rounded-2xl overflow-hidden border border-[#5c1a23]/30 bg-radial from-[#4b121a] via-[#26090d] to-[#150406] shadow-[0_24px_56px_rgba(32,9,12,0.28)] cursor-zoom-in p-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#5c1a23]"
           >
-            <img
-              alt="Mia Paprika Live2D model artwork"
-              width={1400}
-              height={1428}
-              className="absolute inset-0 size-full object-contain object-center p-2.5 sm:p-4 transition-transform duration-300 group-hover:scale-[1.02]"
-              src={showcaseArt}
-            />
+            <div
+              className="absolute inset-0 transition-transform duration-500 ease-out motion-reduce:transition-none"
+              style={{
+                transformOrigin: "50% 4%",
+                transform: isHalfbody ? "scale(1.82)" : "scale(1)",
+              }}
+            >
+              <img
+                alt={isHalfbody ? "Mia Paprika Live2D model artwork (Halfbody preview)" : "Mia Paprika Live2D model artwork (Fullbody)"}
+                width={1400}
+                height={1428}
+                className="size-full object-contain object-center p-2.5 sm:p-4 transition-transform duration-300 group-hover:scale-[1.02]"
+                src={showcaseArt}
+              />
+            </div>
+            <span
+              aria-hidden="true"
+              className="absolute top-3 left-3 inline-flex items-center rounded-full bg-[#1a0508]/80 backdrop-blur-sm border border-[#efe8e9]/20 px-3 py-1 font-raleway font-semibold text-[11px] uppercase tracking-[0.12em] text-[#9be0ff]"
+            >
+              {isHalfbody ? "Halfbody Crop" : "Fullbody View"}
+            </span>
             <span
               aria-hidden="true"
               className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-[#1a0508]/80 backdrop-blur-sm border border-[#efe8e9]/20 px-3 py-1 font-raleway text-[12px] text-[#efe8e9]/90 opacity-85 group-hover:opacity-100 transition-opacity"
@@ -667,10 +686,13 @@ function VtuberModels({ onSelectContact }) {
 }
 
 function Illustrations({ onSelectContact }) {
+  const { sections } = useSiteContent();
+  const illusSection = sections.commissions.illustrationsSection;
   const [tab, setTab] = useState(0);
   const [extraChars, setExtraChars] = useState(0);
-  const illusTabs = consts.prices("illustrations");
+  const illusTabs = illusSection.illustrations;
   const active = illusTabs.content[tab];
+  const sampleImage = resolveSiteMedia(illusSection.sampleImage || "figma/comm-reward4.webp");
   const maxEstimate = active.maxPrice + extraChars * active.extraCharPrice;
   const estimateStr = `${formatUsd(maxEstimate)}+`;
 
@@ -716,10 +738,10 @@ function Illustrations({ onSelectContact }) {
       <div className="relative z-10 w-full max-w-360 2xl:max-w-400 mx-auto px-4 sm:px-6 md:px-12 lg:px-18 py-4 md:py-5 flex flex-col items-center gap-4 md:gap-5">
         <header className="flex flex-col items-center text-center gap-1">
           <p className="font-raleway uppercase tracking-[0.2em] text-[#efe8e9]/70 text-[10.5px] sm:text-[11px] m-0">
-            Character &amp; Scene Artwork
+            {illusSection.eyebrow}
           </p>
           <h2 className="font-cormorant font-normal leading-[1.08] text-[#efe8e9] text-[30px] md:text-[38px] lg:text-[44px] m-0">
-            Illustrations
+            {illusSection.title}
           </h2>
           <div aria-hidden="true" className="flex items-center gap-3 w-32 mt-0.5">
             <span className="h-px flex-1 bg-[#efe8e9]/35" />
@@ -738,7 +760,7 @@ function Illustrations({ onSelectContact }) {
               loading="lazy"
               className="absolute w-[230%] h-[230%] left-[-71.89%] top-[-15.6%] max-w-none object-cover transition-transform duration-500 motion-reduce:transition-none"
               style={active.artStyle}
-              src={consts.media("figma/comm-reward4.webp")}
+              src={sampleImage}
             />
           </div>
 

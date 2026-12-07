@@ -1,8 +1,25 @@
 # Changelog
 
+## 06-12-2026
+
+### Backend CMS en Cloudflare + Panel `/admin` en vivo (`worker/`, `src/ContentContext.jsx`, `src/Admin.jsx`, páginas públicas)
+- **API CMS Serverless en Cloudflare Workers + D1 + R2 (`worker/`)**:
+  - Agregados `worker/cloudflare.config.ts`, `worker/schema.sql`, `worker/src/index.js` y `worker/README.md` con base **D1 (`miapaprika-cms`)** para almacenar las 5 secciones (`site`, `home`, `commissions`, `portfolio`, `terms`) más historial automático de hasta 20 snapshots por sección (`section_history`), y bucket **R2 (`miapaprika`)** para subida directa de imágenes/videos (`POST /api/admin/upload`).
+  - Autenticación de administrador (`POST /api/auth/login` + `GET /api/auth/verify`) mediante comparación segura SHA-256/`timingSafeEqual` contra `ADMIN_PASSWORD` y JWT HMAC-SHA256 con CORS configurable para **Vercel** (`ALLOWED_ORIGINS` + previews `*.vercel.app`).
+- **Contexto global con fallback instantáneo (`src/ContentContext.jsx`, `src/Consts.js`, `.env.example`)**:
+  - Creado `SiteContentProvider` + `useSiteContent()` que consume `${VITE_CMS_API_URL}/api/content` al cargar el sitio en Vercel haciendo deep-merge sobre `consts.defaultCmsSections()` para cero pantalla en blanco ni regresiones si la API no está configurada o tarda en responder.
+- **Todas las secciones conectadas al CMS (`src/Home.jsx`, `src/Commissions.jsx`, `src/Portfolio.jsx`, `src/Terms.jsx`, `src/shared.jsx`, `src/App.jsx`)**:
+  - Hero, Estado de Comisiones, Testimonios, My Work, precios y tiers de VTuber Models / Illustrations, galería y clientes de Portfolio, Términos y Condiciones, enlaces sociales, correo de contacto y footer ahora leen del contenido vivo sin romper sus diseños ni animaciones originales.
+- **Panel visual `/admin` (`src/Admin.jsx`)**:
+  - Ruta lazy `/admin` (0 KB extra para visitantes normales) para editar en vivo textos, precios, tiers, add-ons, clientes por año, redes, estado abierto/cerrado, términos y subir arte/videos directos a R2, además de **Historial / Restaurar** y modo **Live Preview local** cuando aún no se definió `VITE_CMS_API_URL`.
+
+---
+
 ## 29-11-2026
 
 ### Comisiones & Portfolio — Zoom Libre + Sub-vistas en Lightbox y Estimador por Precio Máximo (`src/shared.jsx`, `src/Consts.js`, `src/Commissions.jsx`)
+- **Zoom dinámico `Fullbody / Halfbody` en el showcase de `Vtuber Models` (`src/Commissions.jsx`)**: al cambiar entre **Fullbody** y **Halfbody** en cualquiera de las pestañas (`Art only`, `Rig only`, `Art + Rig`), el retrato de muestra anima el encuadre (`scale(1)` vs `scale(1.82)` desde cintura hacia arriba con etiqueta `Fullbody View` / `Halfbody Crop`).
+- **Rediseño de Favicon (`public/favicon.svg`)**: reemplazada la `M` bloqueada anterior por la llama espectral cian inspirada en el fuego de la cabeza de Mia con lenguas en S, núcleo blanco incandescente, chispas flotantes y aura borgoña-celeste difuminada.
 - **Redes sociales del Hero en grilla `4×2` para mobile (`src/Home.jsx`, `src/shared.jsx`)**: cambiados los iconos sociales (`SocialLinks`) a una grilla simétrica de 2 filas (`4` arriba / `4` abajo) dentro de un contenedor `rounded-2xl` en pantallas chicas (`< 640px`), evitando el salto desparejo dentro de la cápsula `rounded-full` de escritorio.
 - **Nuevo visor interactivo (`ImageLightbox`) sin recorte estrecho en escritorio**:
   - Eliminado el contenedor `<button overflow-hidden>` que recortaba el zoom de personajes altos en una franja vertical angosta y reemplazado por un escenario a pantalla completa con **arrastre (`drag-to-pan`)**, **zoom con rueda del ratón (`scroll wheel`)**, **clic/doble clic** y escala continua hasta **`500%`** (`100%`–`500%`, atajos `+`, `-`, `0`).

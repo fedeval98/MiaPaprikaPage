@@ -1,31 +1,20 @@
 import { useRef, useState } from "react";
 import { CaretDown, CaretLeft, CaretRight, MagnifyingGlassPlus, Play } from "@phosphor-icons/react";
 import { Navigation, ContactCTA, Footer, MyWork, ImageLightbox, SectionDots } from "./shared.jsx";
+import { useSiteContent, resolveSiteMedia } from "./ContentContext.jsx";
 import { consts } from "./Consts.js";
 
-const GALLERY_ITEMS = consts.gallery();
-const GALLERY_IMAGES = GALLERY_ITEMS.filter((item) => item.type === "image");
-const GALLERY_LIGHTBOX_ITEMS = GALLERY_IMAGES.map((item) => ({ src: item.src, alt: item.label }));
-
-const CLIENTS = consts.clients();
-const DEFAULT_OPEN_YEARS = new Set([2026, 2025]);
-const CLIENT_GROUPS = CLIENTS.reduce((groups, client, idx) => {
-  const entry = { ...client, index: idx };
-  const last = groups[groups.length - 1];
-  if (last && last.year === client.year) {
-    last.items.push(entry);
-  } else {
-    groups.push({ year: client.year, items: [entry] });
-  }
-  return groups;
-}, []);
-const CLIENT_LIGHTBOX_ITEMS = CLIENTS.map((c) => ({
-  src: consts.media(`clients-hd/${c.file}.webp`),
-  alt: c.name ? `${c.name} full model` : "Client full model",
-  caption: `${c.name} — ${c.year}`,
-}));
-
 function Gallery() {
+  const { sections } = useSiteContent();
+  const gallerySection = sections.portfolio.gallerySection;
+  const galleryItems = gallerySection.slides.map((item) => ({
+    ...item,
+    src: resolveSiteMedia(item.src),
+    poster: item.poster ? resolveSiteMedia(item.poster) : undefined,
+  }));
+  const galleryImages = galleryItems.filter((item) => item.type === "image");
+  const galleryLightboxItems = galleryImages.map((item) => ({ src: item.src, alt: item.label }));
+
   const [slide, setSlide] = useState(0);
   const [lightboxIdx, setLightboxIdx] = useState(null);
   const trackRef = useRef(null);
@@ -40,7 +29,8 @@ function Gallery() {
   };
 
   const scrollToSlide = (index) => {
-    const wrapped = ((index % GALLERY_ITEMS.length) + GALLERY_ITEMS.length) % GALLERY_ITEMS.length;
+    if (!galleryItems.length) return;
+    const wrapped = ((index % galleryItems.length) + galleryItems.length) % galleryItems.length;
     setSlide(wrapped);
     pauseAllVideos(wrapped);
     const el = trackRef.current;
@@ -52,7 +42,7 @@ function Gallery() {
   const navBtn =
     "absolute top-1/2 -translate-y-1/2 z-10 flex items-center justify-center size-11 rounded-full border border-[#efe8e9]/25 bg-[#20090c]/85 backdrop-blur-sm text-[#efe8e9] cursor-pointer hover:bg-[#5c1a23] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc] transition-colors shadow-lg";
 
-  const activeItem = GALLERY_ITEMS[slide];
+  const activeItem = galleryItems[slide];
 
   return (
     <section
@@ -76,10 +66,10 @@ function Gallery() {
       <div className="relative z-10 w-full max-w-330 2xl:max-w-380 mx-auto px-4 sm:px-6 md:px-14 lg:px-18 flex flex-col items-center gap-3 md:gap-4">
         <header className="flex flex-col items-center text-center gap-1">
           <p className="font-raleway uppercase tracking-[0.22em] text-[#efe8e9]/70 text-[10.5px] sm:text-[11px] m-0">
-            Live2D Showcase &amp; Featured Art
+            {gallerySection.eyebrow}
           </p>
           <h1 className="font-cormorant font-normal leading-[1.06] text-[#efe8e9] text-[34px] sm:text-[38px] lg:text-[44px] m-0">
-            Portfolio
+            {gallerySection.title}
           </h1>
           <div aria-hidden="true" className="flex items-center gap-3 w-32 mt-0.5">
             <span className="h-px flex-1 bg-[#efe8e9]/35" />
@@ -98,7 +88,7 @@ function Gallery() {
                 {String(slide + 1).padStart(2, "0")}
               </span>
               <span className="text-[#efe8e9]/40">/</span>
-              <span>{String(GALLERY_ITEMS.length).padStart(2, "0")}</span>
+              <span>{String(galleryItems.length).padStart(2, "0")}</span>
               <span className="text-[#efe8e9]/40">·</span>
               <span>{activeItem?.type === "video" ? "Showcase Reel" : "Illustration"}</span>
             </div>
@@ -117,8 +107,8 @@ function Gallery() {
               }}
               className="flex w-full overflow-x-auto snap-x snap-mandatory scrollbar-none [&::-webkit-scrollbar]:hidden"
             >
-              {GALLERY_ITEMS.map((item, i) => (
-                <div key={item.label} className="w-full shrink-0 snap-center flex items-center justify-center bg-[#0d0d0d]">
+              {galleryItems.map((item, i) => (
+                <div key={`${item.label}-${i}`} className="w-full shrink-0 snap-center flex items-center justify-center bg-[#0d0d0d]">
                   {item.type === "video" ? (
                     <video
                       ref={(el) => (videoRefs.current[i] = el)}
@@ -135,14 +125,14 @@ function Gallery() {
                   ) : (
                     <button
                       type="button"
-                      onClick={() => setLightboxIdx(GALLERY_IMAGES.indexOf(item))}
+                      onClick={() => setLightboxIdx(galleryImages.indexOf(item))}
                       aria-label={`Open ${item.label} in full view`}
                       className="group relative block w-full border-0 bg-transparent p-0 cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc]"
                     >
                       <img
                         alt={item.label}
-                        width={item.width}
-                        height={item.height}
+                        width={item.width || 1600}
+                        height={item.height || 900}
                         loading={i === 0 ? "eager" : "lazy"}
                         className="w-full aspect-video object-contain"
                         src={item.src}
@@ -171,12 +161,12 @@ function Gallery() {
 
         {/* Thumbnail strip */}
         <div className="grid grid-cols-3 gap-2 w-full max-w-72 sm:max-w-none sm:w-auto sm:flex sm:items-center sm:justify-center sm:gap-2.5 py-1">
-          {GALLERY_ITEMS.map((item, idx) => {
+          {galleryItems.map((item, idx) => {
             const isActive = slide === idx;
             const thumbSrc = item.type === "video" ? item.poster : item.src;
             return (
               <button
-                key={item.label}
+                key={`${item.label}-${idx}`}
                 type="button"
                 aria-label={`View ${item.label}`}
                 aria-current={isActive ? "true" : undefined}
@@ -187,7 +177,7 @@ function Gallery() {
                     : "border-[#efe8e9]/20 opacity-55 hover:opacity-90"
                 }`}
               >
-                <img alt="" width={item.width} height={item.height} loading="lazy" className="size-full object-cover" src={thumbSrc} />
+                <img alt="" width={item.width || 1600} height={item.height || 900} loading="lazy" className="size-full object-cover" src={thumbSrc} />
                 {item.type === "video" && (
                   <span
                     aria-hidden="true"
@@ -204,7 +194,7 @@ function Gallery() {
 
       {lightboxIdx !== null && (
         <ImageLightbox
-          items={GALLERY_LIGHTBOX_ITEMS}
+          items={galleryLightboxItems}
           index={lightboxIdx}
           onClose={() => setLightboxIdx(null)}
           onNav={setLightboxIdx}
@@ -214,9 +204,12 @@ function Gallery() {
   );
 }
 
-function ClientCard({ file, name, zoom = "h-[400%]", onClick }) {
+function ClientCard({ file, imageUrl, width, height, name, zoom = "h-[400%]", onClick }) {
   const hasCustomX = /\bleft-/u.test(zoom);
-  const dims = consts.clientDimensions(file);
+  const dims = file ? consts.clientDimensions(file) : null;
+  const imgW = width || dims?.[0] || 900;
+  const imgH = height || dims?.[1] || 1600;
+  const cardSrc = imageUrl ? resolveSiteMedia(imageUrl, "clients") : resolveSiteMedia(file, "clients");
   const maskStyle = { maskImage: `url("${consts.media("figma/client-card-mask.svg")}")` };
   return (
     <button
@@ -249,13 +242,13 @@ function ClientCard({ file, name, zoom = "h-[400%]", onClick }) {
           <div className="client-card-pop relative size-full">
             <img
               alt={name ? `${name} character art` : "Client character art"}
-              width={dims?.[0]}
-              height={dims?.[1]}
+              width={imgW}
+              height={imgH}
               loading="lazy"
               className={`absolute top-0 w-auto max-w-none ${
                 hasCustomX ? "" : "left-1/2 -translate-x-1/2"
               } ${zoom}`}
-              src={consts.media(`clients/${file}.webp`)}
+              src={cardSrc}
             />
           </div>
         </div>
@@ -279,8 +272,27 @@ function ClientCard({ file, name, zoom = "h-[400%]", onClick }) {
 }
 
 function Clients() {
+  const { sections } = useSiteContent();
+  const clientsSection = sections.portfolio.clientsSection;
+  const clientsList = clientsSection.clients;
+  const clientGroups = clientsList.reduce((groups, client, idx) => {
+    const entry = { ...client, index: idx };
+    const last = groups[groups.length - 1];
+    if (last && last.year === client.year) {
+      last.items.push(entry);
+    } else {
+      groups.push({ year: client.year, items: [entry] });
+    }
+    return groups;
+  }, []);
+  const clientLightboxItems = clientsList.map((c) => ({
+    src: c.hdUrl ? resolveSiteMedia(c.hdUrl, "clients-hd") : c.imageUrl ? resolveSiteMedia(c.imageUrl, "clients") : resolveSiteMedia(c.file, "clients-hd"),
+    alt: c.name ? `${c.name} full model` : "Client full model",
+    caption: `${c.name} — ${c.year}`,
+  }));
+
   const [openIdx, setOpenIdx] = useState(null);
-  const [openYears, setOpenYears] = useState(() => new Set(DEFAULT_OPEN_YEARS));
+  const [openYears, setOpenYears] = useState(() => new Set(clientsSection.defaultOpenYears ?? [2026, 2025]));
 
   const toggleYear = (year) => {
     setOpenYears((prev) => {
@@ -305,10 +317,10 @@ function Clients() {
       <div className="max-w-340 mx-auto px-3 sm:px-6 md:px-10 flex flex-col items-center gap-7 md:gap-9">
         <header className="flex flex-col items-center text-center gap-2 max-w-xl">
           <p className="font-raleway uppercase tracking-[0.2em] text-[#5c1a23]/80 text-[11px] m-0">
-            Commission Archive · {CLIENTS.length} Models
+            {clientsSection.eyebrowPrefix} · {clientsList.length} Models
           </p>
           <h2 className="font-cormorant font-normal leading-[1.1] text-[#20090c] text-[36px] md:text-[46px] m-0">
-            Clients
+            {clientsSection.title}
           </h2>
           <div aria-hidden="true" className="flex items-center gap-3 w-40 my-0.5">
             <span className="h-px flex-1 bg-[#5c1a23]/40" />
@@ -316,12 +328,12 @@ function Clients() {
             <span className="h-px flex-1 bg-[#5c1a23]/40" />
           </div>
           <p className="font-raleway leading-[1.45] text-[#3a2124] text-[14.5px] sm:text-[15.5px] m-0">
-            Select any portrait to inspect the full character sheet in high resolution.
+            {clientsSection.subtitle}
           </p>
         </header>
 
         <div className="w-full flex flex-col gap-5 sm:gap-7">
-          {CLIENT_GROUPS.map(({ year, items }) => {
+          {clientGroups.map(({ year, items }) => {
             const isOpen = openYears.has(year);
             const panelId = `clients-year-${year}`;
             return (
@@ -361,7 +373,7 @@ function Clients() {
                     className="grid grid-cols-2 sm:flex sm:flex-wrap items-start justify-center justify-items-center gap-x-2 gap-y-5 sm:gap-x-3 sm:gap-y-7 md:gap-x-4 md:gap-y-8 w-full pt-1 pb-2"
                   >
                     {items.map((c) => (
-                      <ClientCard key={c.file} {...c} onClick={() => setOpenIdx(c.index)} />
+                      <ClientCard key={c.file || c.imageUrl || c.name} {...c} onClick={() => setOpenIdx(c.index)} />
                     ))}
                   </div>
                 )}
@@ -373,7 +385,7 @@ function Clients() {
 
       {openIdx !== null && (
         <ImageLightbox
-          items={CLIENT_LIGHTBOX_ITEMS}
+          items={clientLightboxItems}
           index={openIdx}
           onClose={() => setOpenIdx(null)}
           onNav={setOpenIdx}

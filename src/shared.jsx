@@ -20,6 +20,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { consts } from "./Consts.js";
+import { useSiteContent, resolveSiteMedia } from "./ContentContext.jsx";
 
 // Pixiv has no Phosphor icon; a bold "P" monogram matches the brand mark closely enough.
 function PixivMark({ size = 24, className = "" }) {
@@ -66,9 +67,10 @@ const SOCIAL_ICONS = {
 };
 
 export function SocialLinks({ size = 24, className = "" }) {
+  const { sections } = useSiteContent();
   return (
     <div className={`grid grid-cols-4 place-items-center sm:flex sm:flex-wrap sm:items-center gap-x-1 gap-y-0.5 sm:gap-1 text-[#efe8e9] ${className}`}>
-      {consts.socials().map(({ name, href, iconKey }) => {
+      {sections.site.socials.map(({ name, href, iconKey }) => {
         const Icon = SOCIAL_ICONS[iconKey];
         if (!Icon) return null;
         const isMail = href.startsWith("mailto:");
@@ -271,7 +273,8 @@ export function TitleBand({ as: Tag = "h2", children }) {
   );
 }
 
-function ReviewCard({ file, name, source, stars, text, className = "" }) {
+function ReviewCard({ file, imageUrl, name, source, stars, text, className = "" }) {
+  const avatarSrc = imageUrl ? resolveSiteMedia(imageUrl, "clients") : resolveSiteMedia(file, "clients");
   return (
     <article className={`flex flex-col items-center text-center md:items-start md:text-left gap-2.5 bg-white/90 backdrop-blur-xs border border-[#5c1a23]/12 rounded-2xl p-5 sm:p-6 xl:p-7 w-full lg:min-h-108 xl:min-h-118 shadow-[0_10px_30px_rgba(32,9,12,0.06)] hover:shadow-[0_14px_36px_rgba(92,26,35,0.12)] transition-shadow ${className}`}>
       <div className="w-full flex items-center justify-center rounded-xl bg-radial from-[#f3eaec] to-transparent py-2 mb-1 sm:mb-2">
@@ -281,7 +284,7 @@ function ReviewCard({ file, name, source, stars, text, className = "" }) {
           height={280}
           loading="lazy"
           className="h-44 sm:h-52 xl:h-58 w-auto max-w-full object-contain"
-          src={consts.media(`clients/${file}.webp`)}
+          src={avatarSrc}
         />
       </div>
       <h3 className="font-cormorant font-bold leading-[1.15] text-[#20090c] text-[25px] sm:text-[28px] m-0">{name}</h3>
@@ -376,8 +379,10 @@ export function SectionDots({ sections, snap = true }) {
 }
 
 export function CommunityReviews({ id = "reviews" }) {
+  const { sections } = useSiteContent();
+  const reviewsCfg = sections.home.reviews;
   const PER_PAGE = 3;
-  const reviews = consts.reviews();
+  const reviews = reviewsCfg.items || [];
   const [page, setPage] = useState(0);
   if (reviews.length === 0) return null;
   const pages = Math.ceil(reviews.length / PER_PAGE);
@@ -398,10 +403,10 @@ export function CommunityReviews({ id = "reviews" }) {
     >
       <header className="flex flex-col items-center text-center gap-1.5 px-4 mb-5 md:mb-8">
         <p className="font-raleway uppercase tracking-[0.2em] text-[#5c1a23]/80 text-[10.5px] sm:text-[11px] m-0">
-          Community Testimonials
+          {reviewsCfg.eyebrow || "Community Testimonials"}
         </p>
         <h2 className="font-cormorant font-normal leading-[1.1] text-[#20090c] text-[32px] md:text-[42px] m-0">
-          Words from Mia&apos;s Community
+          {reviewsCfg.title || "Words from Mia's Community"}
         </h2>
         <div aria-hidden="true" className="flex items-center gap-3 w-36 mt-0.5">
           <span className="h-px flex-1 bg-[#5c1a23]/40" />
@@ -421,11 +426,11 @@ export function CommunityReviews({ id = "reviews" }) {
           </>
         )}
         <div className="flex max-md:overflow-x-auto max-md:snap-x max-md:snap-mandatory gap-4 px-6 scrollbar-none [&::-webkit-scrollbar]:hidden md:overflow-visible md:px-0 md:grid md:grid-cols-2 lg:grid-cols-3 items-stretch md:gap-6">
-          {visible.map((r) => (
+          {visible.map((r, idx) => (
             <ReviewCard
-              key={r.file}
+              key={r.file || `${r.name || "review"}-${idx}`}
               {...r}
-              className={`max-md:w-[82vw] max-md:shrink-0 max-md:snap-center ${visible.length === 3 && visible.indexOf(r) === 2 ? "md:col-span-2 md:max-w-[calc(50%-12px)] md:mx-auto lg:col-span-1 lg:max-w-none" : ""}`}
+              className={`max-md:w-[82vw] max-md:shrink-0 max-md:snap-center ${visible.length === 3 && idx === 2 ? "md:col-span-2 md:max-w-[calc(50%-12px)] md:mx-auto lg:col-span-1 lg:max-w-none" : ""}`}
             />
           ))}
         </div>
@@ -434,7 +439,6 @@ export function CommunityReviews({ id = "reviews" }) {
   );
 }
 
-const workArt = (f) => consts.media(`mywork/${f}.webp`);
 // Tall layout slots rotate through portrait art, wide slots through landscape art,
 // so every illustration lands in a frame that fits its shape.
 export function ImageLightbox({ items, index, onClose, onNav }) {
@@ -767,10 +771,9 @@ export function ImageLightbox({ items, index, onClose, onNav }) {
   );
 }
 
-const { portraits: WORK_PORTRAITS, landscapes: WORK_LANDSCAPES, mobileSlides: MOBILE_WORK_SLIDES, dimensions: WORK_DIMENSIONS, anim: WORK_ANIM } = consts.myWork();
-const WORK_ALL = [...WORK_PORTRAITS, ...WORK_LANDSCAPES];
-const workAlt = (f) => f.replaceAll("-", " ").replace(/\b\w/gu, (c) => c.toUpperCase());
-const WORK_LIGHTBOX_ITEMS = WORK_ALL.map((file) => ({ src: workArt(file), alt: workAlt(file) }));
+const { dimensions: WORK_DIMENSIONS, anim: WORK_ANIM } = consts.myWork();
+const workAlt = (f) => String(f || "").split("/").pop().replace(/\.[^.]+$/u, "").replaceAll("-", " ").replace(/\b\w/gu, (c) => c.toUpperCase());
+const resolveWorkArt = (item) => resolveSiteMedia(item, "my-work");
 
 function animateWorkColumns(gridEl, keyframes, reverse, activeAnimsRef) {
   if (!gridEl) return Promise.resolve();
@@ -793,6 +796,20 @@ function animateWorkColumns(gridEl, keyframes, reverse, activeAnimsRef) {
 }
 
 export function MyWork({ id = "work" }) {
+  const { sections } = useSiteContent();
+  const myWorkCfg = sections.home.myWork;
+  const workPortraits = myWorkCfg.portraits;
+  const workLandscapes = myWorkCfg.landscapes;
+  const workAll = [...workPortraits, ...workLandscapes];
+  const workLightboxItems = workAll.map((item) => ({ src: resolveWorkArt(item), alt: workAlt(item) }));
+  const mobileWorkSlides = [];
+  const maxPairs = Math.max(workPortraits.length, Math.ceil(workLandscapes.length / 2));
+  for (let idx = 0; idx < maxPairs; idx += 1) {
+    if (workPortraits[idx]) mobileWorkSlides.push([workPortraits[idx]]);
+    const lsPair = workLandscapes.slice(idx * 2, idx * 2 + 2);
+    if (lsPair.length > 0) mobileWorkSlides.push(lsPair);
+  }
+
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [mobileSlide, setMobileSlide] = useState(0);
@@ -874,21 +891,22 @@ export function MyWork({ id = "work" }) {
     setStep((s) => s + dir);
   };
 
-  const at = (pool, offset) => pool[(((step * 2 + offset) % pool.length) + pool.length) % pool.length];
+  const at = (pool, offset) => (pool.length ? pool[(((step * 2 + offset) % pool.length) + pool.length) % pool.length] : "");
   const [lightboxIdx, setLightboxIdx] = useState(null);
   goDesktopRef.current = goDesktop;
 
   const slots = [
-    { id: "portrait-left", file: at(WORK_PORTRAITS, 0), desktopClass: "md:aspect-[3/4] lg:aspect-auto lg:col-span-1 lg:row-span-2", imgPos: "object-top" },
-    { id: "portrait-right", file: at(WORK_PORTRAITS, 1), desktopClass: "md:aspect-[3/4] lg:aspect-auto lg:col-span-1 lg:row-span-2", imgPos: "object-top" },
-    { id: "landscape-top", file: at(WORK_LANDSCAPES, 0), desktopClass: "md:aspect-[16/10] lg:aspect-auto lg:col-span-1 lg:row-span-1", imgPos: "object-[50%_25%]" },
-    { id: "landscape-bottom", file: at(WORK_LANDSCAPES, 1), desktopClass: "md:aspect-[16/10] lg:aspect-auto lg:col-span-1 lg:row-span-1", imgPos: "object-center" },
+    { id: "portrait-left", file: at(workPortraits, 0), desktopClass: "md:aspect-[3/4] lg:aspect-auto lg:col-span-1 lg:row-span-2", imgPos: "object-top" },
+    { id: "portrait-right", file: at(workPortraits, 1), desktopClass: "md:aspect-[3/4] lg:aspect-auto lg:col-span-1 lg:row-span-2", imgPos: "object-top" },
+    { id: "landscape-top", file: at(workLandscapes, 0), desktopClass: "md:aspect-[16/10] lg:aspect-auto lg:col-span-1 lg:row-span-1", imgPos: "object-[50%_25%]" },
+    { id: "landscape-bottom", file: at(workLandscapes, 1), desktopClass: "md:aspect-[16/10] lg:aspect-auto lg:col-span-1 lg:row-span-1", imgPos: "object-center" },
   ];
   const navBtn =
     "absolute top-1/2 -translate-y-1/2 z-10 flex items-center justify-center size-11 sm:size-12 rounded-full border border-[#efe8e9]/25 bg-[rgba(32,9,12,0.8)] text-[#efe8e9] cursor-pointer hover:bg-[#5c1a23] disabled:opacity-40 disabled:cursor-default transition-colors shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc]";
 
   const scrollMobileTo = (index) => {
-    const wrapped = ((index % MOBILE_WORK_SLIDES.length) + MOBILE_WORK_SLIDES.length) % MOBILE_WORK_SLIDES.length;
+    if (!mobileWorkSlides.length) return;
+    const wrapped = ((index % mobileWorkSlides.length) + mobileWorkSlides.length) % mobileWorkSlides.length;
     setMobileSlide(wrapped);
     const el = trackRef.current;
     if (el) {
@@ -905,10 +923,10 @@ export function MyWork({ id = "work" }) {
       <div className="relative w-full max-w-305 xl:max-w-345 2xl:max-w-390 mx-auto px-2 sm:px-4 md:px-14 lg:px-18 xl:px-22 py-4 md:py-6 lg:py-7 max-md:flex-1 max-md:flex max-md:flex-col max-md:min-h-0">
         <header className="flex flex-col items-center text-center gap-1 mb-3 md:mb-5 shrink-0">
           <p className="font-raleway uppercase tracking-[0.2em] text-[#efe8e9]/70 text-[10.5px] sm:text-[11px] m-0">
-            Selected Illustrations
+            {myWorkCfg.eyebrow}
           </p>
           <h2 className="font-cormorant font-normal leading-[1.1] text-[#efe8e9] text-[32px] md:text-[38px] lg:text-[44px] m-0">
-            My Work
+            {myWorkCfg.title}
           </h2>
           <div aria-hidden="true" className="flex items-center gap-3 w-32 mt-0.5">
             <span className="h-px flex-1 bg-[#efe8e9]/35" />
@@ -930,7 +948,7 @@ export function MyWork({ id = "work" }) {
               }}
               className="flex h-full w-full overflow-x-auto snap-x snap-mandatory scrollbar-none [&::-webkit-scrollbar]:hidden"
             >
-              {MOBILE_WORK_SLIDES.map((group) => (
+              {mobileWorkSlides.map((group) => (
                 <div
                   key={group.join("-")}
                   className="w-full h-full shrink-0 snap-center flex flex-col items-center justify-center gap-4 px-1"
@@ -939,7 +957,7 @@ export function MyWork({ id = "work" }) {
                     <button
                       key={file}
                       type="button"
-                      onClick={() => setLightboxIdx(WORK_ALL.indexOf(file))}
+                      onClick={() => setLightboxIdx(workAll.indexOf(file))}
                       aria-label={`Open ${workAlt(file)} in full view`}
                       className={`flex items-center justify-center border-0 bg-transparent p-0 cursor-zoom-in rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc] ${
                         group.length > 1 ? "max-h-[calc(50%-8px)]" : "max-h-full"
@@ -947,11 +965,11 @@ export function MyWork({ id = "work" }) {
                     >
                       <img
                         alt={workAlt(file)}
-                        width={WORK_DIMENSIONS[file]?.[0]}
-                        height={WORK_DIMENSIONS[file]?.[1]}
+                        width={WORK_DIMENSIONS[file]?.[0] || 1200}
+                        height={WORK_DIMENSIONS[file]?.[1] || 1200}
                         loading="lazy"
                         className="max-w-full max-h-full w-auto h-auto object-contain rounded-md"
-                        src={workArt(file)}
+                        src={resolveWorkArt(file)}
                       />
                     </button>
                   ))}
@@ -966,7 +984,7 @@ export function MyWork({ id = "work" }) {
             </button>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-0 shrink-0">
-            {MOBILE_WORK_SLIDES.map((group, idx) => (
+            {mobileWorkSlides.map((group, idx) => (
               <button
                 key={group.join("-")}
                 type="button"
@@ -996,17 +1014,17 @@ export function MyWork({ id = "work" }) {
               <div key={slotId} className={`relative ${desktopClass}`}>
                 <button
                   type="button"
-                  onClick={() => setLightboxIdx(WORK_ALL.indexOf(file))}
+                  onClick={() => setLightboxIdx(workAll.indexOf(file))}
                   aria-label={`Open ${workAlt(file)} in full view`}
                   className="group absolute inset-0 size-full border border-[#efe8e9]/15 bg-[#15080a] p-0 overflow-hidden rounded-xl shadow-[0_14px_34px_rgba(0,0,0,0.45)] cursor-zoom-in focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-[#7dd3fc]"
                 >
                   <img
                     alt={workAlt(file)}
-                    width={WORK_DIMENSIONS[file]?.[0]}
-                    height={WORK_DIMENSIONS[file]?.[1]}
+                    width={WORK_DIMENSIONS[file]?.[0] || 1200}
+                    height={WORK_DIMENSIONS[file]?.[1] || 1200}
                     loading="lazy"
                     className={`size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] ${imgPos}`}
-                    src={workArt(file)}
+                    src={resolveWorkArt(file)}
                   />
                 </button>
               </div>
@@ -1022,7 +1040,7 @@ export function MyWork({ id = "work" }) {
       </div>
       {lightboxIdx !== null && (
         <ImageLightbox
-          items={WORK_LIGHTBOX_ITEMS}
+          items={workLightboxItems}
           index={lightboxIdx}
           onClose={() => setLightboxIdx(null)}
           onNav={setLightboxIdx}
@@ -1063,7 +1081,7 @@ function FormField({ label, required, placeholder, name, type = "text", autoComp
   );
 }
 
-function CommissionTypeField({ value, onChange }) {
+function CommissionTypeField({ value, onChange, options }) {
   return (
     <label className="flex w-full md:flex-1 md:min-w-0 flex-col gap-1 items-start">
       <FieldLabel label="Commission type" required />
@@ -1078,7 +1096,7 @@ function CommissionTypeField({ value, onChange }) {
           <option value="" disabled className="bg-[#efe8e9] text-[#595959]">
             Select a type
           </option>
-          {consts.commissionTypes().map((t) => (
+          {(options || consts.commissionTypes()).map((t) => (
             <option key={t} value={t} className="bg-[#efe8e9] text-[#0d0d0d]">
               {t}
             </option>
@@ -1174,6 +1192,10 @@ function FileUpload({ files, setFiles }) {
 }
 
 export function ContactCTA({ prefill = null, onClearPrefill }) {
+  const { sections } = useSiteContent();
+  const siteCfg = sections.site;
+  const contactEmail = siteCfg.contactEmail || consts.contactEmail();
+  const contactSection = siteCfg.contactSection || {};
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [commissionType, setCommissionType] = useState("");
@@ -1230,7 +1252,7 @@ export function ContactCTA({ prefill = null, onClearPrefill }) {
     const clientEmail = email.trim();
     const autoNotice =
       `This email was sent automatically as verification of your commission request. ` +
-      `Both your email (${clientEmail}) and Mia Paprika (${consts.contactEmail()}) have been placed in copy. ` +
+      `Both your email (${clientEmail}) and Mia Paprika (${contactEmail}) have been placed in copy. ` +
       `You will receive a reply from Mia Paprika soon—feel free to expand on your message by replying to this email.`;
 
     const baseDetails = [
@@ -1255,7 +1277,7 @@ export function ContactCTA({ prefill = null, onClearPrefill }) {
     ].join("\n");
     const subjectPart = prefill?.subjectLabel || commissionType;
     const subject = `Commission Request — ${subjectPart} (${name.trim()})`;
-    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(consts.contactEmail())}&cc=${encodeURIComponent(clientEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(gmailBody)}`;
+    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(contactEmail)}&cc=${encodeURIComponent(clientEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(gmailBody)}`;
     return {
       autoNotice,
       clientEmail,
@@ -1281,7 +1303,7 @@ export function ContactCTA({ prefill = null, onClearPrefill }) {
         template_id: emailJsConfig.templateId,
         user_id: emailJsConfig.publicKey,
         template_params: {
-          to_email: consts.contactEmail(),
+          to_email: contactEmail,
           client_name: name.trim(),
           client_email: fallback.clientEmail,
           commission_type: commissionType,
@@ -1304,7 +1326,7 @@ export function ContactCTA({ prefill = null, onClearPrefill }) {
     const endpoint = consts.contactEndpoint();
     const ccRecipients = endpoint.startsWith("https://formsubmit.co/")
       ? fallback.clientEmail
-      : `${fallback.clientEmail}, ${consts.contactEmail()}`;
+      : `${fallback.clientEmail}, ${contactEmail}`;
 
     const formData = new FormData();
     formData.append("notice", fallback.autoNotice);
@@ -1374,7 +1396,7 @@ export function ContactCTA({ prefill = null, onClearPrefill }) {
       const needsGmailScope = /insufficient authentication scopes|gmail_api/iu.test(rawMsg);
       setSendError(
         needsActivation
-          ? `Direct auto-send still needs one-time activation in ${consts.contactEmail()}'s inbox (check Inbox/Spam for FormSubmit's link). Meanwhile, open Gmail below with your request ready to send.`
+          ? `Direct auto-send still needs one-time activation in ${contactEmail}'s inbox (check Inbox/Spam for FormSubmit's link). Meanwhile, open Gmail below with your request ready to send.`
           : needsGmailScope
             ? "EmailJS needs Gmail's 'Send email on your behalf' permission. Reconnect the Gmail service in EmailJS and check that box, or use Open in Gmail below."
             : `Could not send automatically right now${rawMsg ? ` (${rawMsg.slice(0, 120)})` : ""}. Open Gmail below with your full commission request pre-filled, or copy the text.`
@@ -1430,7 +1452,7 @@ export function ContactCTA({ prefill = null, onClearPrefill }) {
         <div className="relative flex flex-col gap-4 items-center justify-center mx-auto w-full max-w-151">
           <div className="bg-[#efe8e9] border border-[#9d9d9d] border-solid drop-shadow-[0px_20px_10px_rgba(0,0,0,0.04),0px_4px_1.625px_rgba(0,0,0,0.02)] flex flex-col gap-4 items-start px-5 pt-16 pb-10 md:px-10 md:pt-21 md:pb-16 relative rounded-2xl shrink-0 w-full">
             <h2 className="font-cormorant font-normal leading-[1.2] relative shrink-0 text-[#0d0d0d] text-[30px] text-center w-full m-0">
-              Contact Me!
+              {contactSection.title || "Contact Me!"}
             </h2>
             <div className="h-0 relative shrink-0 w-full">
               <div className="absolute inset-[-1px_0_0_0]">
@@ -1447,7 +1469,7 @@ export function ContactCTA({ prefill = null, onClearPrefill }) {
                   <p className="font-raleway text-[#262626] text-[14px] leading-normal mt-2 mb-0">
                     This email was sent automatically to verify your commission request. Both{" "}
                     <strong className="text-[#5c1a23]">{submission.clientEmail}</strong> and{" "}
-                    <strong className="text-[#5c1a23]">{consts.contactEmail()}</strong> have been copied.
+                    <strong className="text-[#5c1a23]">{contactEmail}</strong> have been copied.
                     Mia Paprika will reply soon—feel free to reply to that email if you need to expand on your request!
                   </p>
                 </div>
@@ -1543,6 +1565,7 @@ export function ContactCTA({ prefill = null, onClearPrefill }) {
                   <CommissionTypeField
                     value={commissionType}
                     onChange={(e) => setCommissionType(e.target.value)}
+                    options={siteCfg.commissionTypes}
                   />
                   <FormField
                     label="Budget (Optional)"
@@ -1558,7 +1581,8 @@ export function ContactCTA({ prefill = null, onClearPrefill }) {
                     Description<span className="font-raleway text-[#5c1a23]">*</span>
                   </label>
                   <p className="font-raleway leading-[1.2] text-[#262626] text-[12px] m-0">
-                    Share a short summary of your project: what do you need, what are you envisioning, what is your deadline and your future plans - are you planning to add anything to your model like extra outfits or expressions?
+                    {contactSection.descriptionHelp ||
+                      "Share a short summary of your project: what do you need, what are you envisioning, what is your deadline and your future plans - are you planning to add anything to your model like extra outfits or expressions?"}
                   </p>
                   <textarea
                     id="contact-description"
@@ -1573,7 +1597,8 @@ export function ContactCTA({ prefill = null, onClearPrefill }) {
                 <div className="flex flex-col gap-2 items-center w-full">
                   <p className="font-cormorant leading-[1.2] w-full text-[#262626] text-[24px] m-0">References</p>
                   <p className="font-raleway leading-[1.2] w-full text-[#262626] text-[12px] m-0">
-                    If you&apos;re requesting rigging or animation, please include your PSD file. For art, If you don&apos;t have any references yet, that&apos;s totally fine! Just try to describe your idea in as much detail as you can.
+                    {contactSection.referencesHelp ||
+                      "If you're requesting rigging or animation, please include your PSD file. For art, If you don't have any references yet, that's totally fine! Just try to describe your idea in as much detail as you can."}
                   </p>
                   <FileUpload files={files} setFiles={setFiles} />
                   {emailJsConfig.configured && files.length > 0 && (
@@ -1610,7 +1635,7 @@ export function ContactCTA({ prefill = null, onClearPrefill }) {
 
                 <p className="font-raleway text-[#595959] text-[11.5px] leading-snug text-center w-full m-0">
                   Sending automatically emails a verification copy to both your address and{" "}
-                  <span className="font-semibold text-[#5c1a23]">{consts.contactEmail()}</span>.
+                  <span className="font-semibold text-[#5c1a23]">{contactEmail}</span>.
                 </p>
                 <button
                   type="submit"
@@ -1632,6 +1657,7 @@ export function ContactCTA({ prefill = null, onClearPrefill }) {
 }
 
 export function Footer() {
+  const { sections } = useSiteContent();
   return (
     <footer className="relative w-full bg-[#45141a] max-md:snap-end">
       <div className="relative w-full max-w-360 2xl:max-w-420 mx-auto px-5 md:px-10 py-5 md:py-6 flex flex-col items-center gap-3 md:gap-3.5">
@@ -1639,7 +1665,7 @@ export function Footer() {
           <SocialLinks size={22} className="justify-center" />
         </div>
         <div className="flex flex-wrap justify-center font-raleway gap-x-4 gap-y-1 items-center leading-[1.4] text-[#efe8e9]/90 text-[12px] text-center">
-          <p className="shrink-0 m-0">© 2026 Mia Paprika</p>
+          <p className="shrink-0 m-0">{sections.site.footerCopy || "© 2026 Mia Paprika"}</p>
           <Link to="/terms" className="shrink-0 inline-flex items-center min-h-11 py-2.5 px-2 no-underline text-[#efe8e9]/90 hover:text-[#efe8e9] rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc] transition-colors">Terms and conditions</Link>
         </div>
       </div>
