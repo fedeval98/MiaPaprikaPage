@@ -270,6 +270,8 @@ export function TitleBand({ as: Tag = "h2", children }) {
 
 export function SectionDots({ sections, snap = true }) {
   const [activeId, setActiveId] = useState(sections[0]?.id ?? "");
+  const sectionIds = sections.map((s) => s.id);
+  const sectionKey = sectionIds.join("|");
 
   useEffect(() => {
     if (!snap) return undefined;
@@ -281,19 +283,63 @@ export function SectionDots({ sections, snap = true }) {
     if (typeof window === "undefined" || window.innerWidth < 768 || !("IntersectionObserver" in window)) {
       return undefined;
     }
+    const ids = sectionKey ? sectionKey.split("|") : [];
+    const observedEls = new Map();
+    const visibleIds = new Set();
+
     const observer = new IntersectionObserver(
       (entries) => {
-        const visible = entries.find((entry) => entry.isIntersecting);
-        if (visible?.target?.id) setActiveId(visible.target.id);
+        for (const entry of entries) {
+          const id = entry.target?.id;
+          if (!id) continue;
+          if (entry.isIntersecting) visibleIds.add(id);
+          else visibleIds.delete(id);
+        }
+        const activeMatch = [...ids].reverse().find((id) => visibleIds.has(id));
+        if (activeMatch) setActiveId(activeMatch);
       },
-      { rootMargin: "-35% 0px -45% 0px" }
+      { rootMargin: "-30% 0px -40% 0px" }
     );
-    for (const { id } of sections) {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    }
-    return () => observer.disconnect();
-  }, [sections]);
+
+    const syncTargets = () => {
+      for (const id of ids) {
+        const currentEl = document.getElementById(id);
+        const prevEl = observedEls.get(id);
+        if (prevEl && prevEl !== currentEl) {
+          observer.unobserve(prevEl);
+          visibleIds.delete(id);
+          observedEls.delete(id);
+        }
+        if (currentEl && currentEl !== prevEl) {
+          observer.observe(currentEl);
+          observedEls.set(id, currentEl);
+        }
+      }
+    };
+
+    syncTargets();
+
+    // DeferredSection swaps placeholder nodes for lazy components on idle/scroll;
+    // keep IntersectionObserver attached whenever a section DOM node is replaced.
+    let rafId = 0;
+    const scheduleSync = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        syncTargets();
+      });
+    };
+    const rootNode = document.getElementById("main-content") || document.body;
+    const mutObserver =
+      rootNode && typeof MutationObserver !== "undefined" ? new MutationObserver(scheduleSync) : null;
+    mutObserver?.observe(rootNode, { childList: true, subtree: true });
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      mutObserver?.disconnect();
+      observer.disconnect();
+    };
+  }, [sectionKey]);
 
   return (
     <nav
@@ -308,7 +354,11 @@ export function SectionDots({ sections, snap = true }) {
             type="button"
             aria-label={`Jump to ${label}`}
             aria-current={isActive ? "true" : undefined}
-            onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" })}
+            onClick={() => {
+              window.dispatchEvent(new CustomEvent("miapaprika:mount-section"));
+              setActiveId(id);
+              document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+            }}
             className="group relative flex items-center justify-center size-4 bg-transparent border-0 p-0 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7dd3fc]"
           >
             <span
